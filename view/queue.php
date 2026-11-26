@@ -41,6 +41,24 @@ if (empty($e->getId())) {
     $e->setStreamers_id($streamers_id);
     $s = new Streamer($streamers_id);
 
+    // GHSA-96v7-pc9h-f4w7: the source is copied into videos/, which is served publicly. With a
+    // videoDownloadedLink, Encoder::downloadFile() downloads that link and never fetches fileURI.
+    if (!empty($_POST['videoDownloadedLink'])) {
+        $queueSourceAllowed = isQueueDownloadLinkAllowed($_POST['videoDownloadedLink']);
+    } else {
+        $queueFileURI = getQueueSourceFileURI($_POST['fileURI'], $s->getSiteURL(), Login::canBulkEncode());
+        $queueSourceAllowed = $queueFileURI !== false;
+        if ($queueSourceAllowed) {
+            $_POST['fileURI'] = $queueFileURI;
+        }
+    }
+    if (!$queueSourceAllowed) {
+        error_log('queue: source refused streamers_id=' . intval($streamers_id));
+        http_response_code(400);
+        echo json_encode(['error' => true, 'msg' => 'This file address is not allowed.']);
+        exit;
+    }
+
     $path_parts = pathinfo($_POST['fileURI']);
     if (empty($_POST['filename'])) {
         $_POST['filename'] = $path_parts['basename'];
@@ -92,6 +110,12 @@ if (empty($e->getId())) {
     $id = $e->save();
     error_log("queue: save done [$id]");
 } else {
+    // Same rule as view/deleteQueue.php: only an Encoder admin re-queues another Streamer's job.
+    if (!isCommandLineInterface() && !Login::isAdmin() && (empty(Login::getStreamerId()) || Login::getStreamerId() != $e->getStreamers_id())) {
+        http_response_code(403);
+        echo json_encode(['error' => true, 'msg' => 'You can only re-queue your own jobs.']);
+        exit;
+    }
     if (in_array($e->getStatus(), [Encoder::STATUS_PACKING, Encoder::STATUS_TRANSFERRING], true)) {
         http_response_code(409);
         echo json_encode(['error' => true, 'msg' => 'Wait until the transfer has stopped before re-encoding.']);

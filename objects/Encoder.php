@@ -791,7 +791,7 @@ class Encoder extends ObjectYPT
 
         _error_log("downloadFile: start queue_id = {$queue_id}  url = {$url} pathFileName = {$obj->pathFileName}");
 
-        $e = Encoder::getFromFileURI($url);
+        $e = Encoder::getFromFileURI($url, $q->getStreamers_id());
         if (!empty($e['downloadedFileName']) && file_exists($e['downloadedFileName'])) {
             $obj->pathFileName = $e['downloadedFileName'];
             $q->setDownloadedFileName($obj->pathFileName);
@@ -1045,6 +1045,14 @@ class Encoder extends ObjectYPT
         return $obj;
     }
 
+    // GHSA-96v7-pc9h-f4w7: a remote source is checked against the job's own Streamer (downloadQueueSourceURL()).
+    private static function downloadSourceURL($url, $destinationFile, $queue_id)
+    {
+        $job = new Encoder($queue_id);
+        $streamer = new Streamer($job->getStreamers_id());
+        return downloadQueueSourceURL($url, $destinationFile, $streamer->getSiteURL());
+    }
+
     public static function getVideoFile($videoURL, $queue_id, $downloadedFile, $destinationFile)
     {
         // the file has already been downloaded
@@ -1067,6 +1075,8 @@ class Encoder extends ObjectYPT
             // Bulk encoding must work on a copy. Moving the file here makes the
             // later temporary-file cleanup delete the user's original video.
             $transferred = copy($downloadedFile, $destinationFile, $ctx);
+        } elseif (preg_match('/^https?:\/\//i', $downloadedFile)) {
+            $transferred = self::downloadSourceURL($downloadedFile, $destinationFile, $queue_id);
         } else {
             $transferred = _rename($downloadedFile, $destinationFile);
         }
@@ -1229,10 +1239,14 @@ class Encoder extends ObjectYPT
         return false;
     }
 
-    public static function getFromFileURI($fileURI)
+    public static function getFromFileURI($fileURI, $streamers_id = 0)
     {
         global $global;
-        $sql = "SELECT * FROM  " . static::getTableName() . " WHERE fileURI = '" . $global['mysqli']->real_escape_string($fileURI) . "' LIMIT 1 ";
+        if (intval($streamers_id) <= 0) {
+            return false;
+        }
+        // A matching URL does not authorize sharing the retained input across Streamer accounts.
+        $sql = "SELECT * FROM  " . static::getTableName() . " WHERE fileURI = '" . $global['mysqli']->real_escape_string($fileURI) . "' AND streamers_id = " . intval($streamers_id) . " LIMIT 1 ";
 
         /**
          * @var array $global

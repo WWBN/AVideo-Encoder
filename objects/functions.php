@@ -794,7 +794,7 @@ function getExternalHttpUrlForShell($url, $context = 'remote URL')
     }
 
     $parts = parse_url($url);
-    $host = isset($parts['host']) ? strtolower($parts['host']) : '';
+    $host = isset($parts['host']) ? strtolower(trim($parts['host'], '[]')) : '';
     if (empty($host) || preg_match('/^(localhost|.*\.local)$/i', $host)) {
         error_log("{$context}: local hostname rejected ({$host})");
         return false;
@@ -842,6 +842,192 @@ function getExternalHttpUrlForShell($url, $context = 'remote URL')
     }
 
     return $url;
+}
+
+/**
+ * Host and port of a URL for isQueueSourceURLAllowed(); 80 and 443 count as the same port, so an
+ * http -> https redirect of the same site keeps matching. Returns false without a host.
+ */
+function getQueueSourceURLOrigin($url)
+{
+    $parts = parse_url(trim((string) $url));
+    if (empty($parts['host'])) {
+        return false;
+    }
+    $port = isset($parts['port']) ? (int) $parts['port'] : (strtolower($parts['scheme'] ?? '') === 'https' ? 443 : 80);
+    return strtolower(trim($parts['host'], '[]')) . ':' . (in_array($port, [80, 443], true) ? 'web' : $port);
+}
+
+/**
+ * GHSA-96v7-pc9h-f4w7: may Encoder::downloadFile() fetch $url for a job of the Streamer at $streamerURL?
+ * The fetched body is saved in videos/, which is served publicly, so this is a full-read request.
+ * getExternalHttpUrlForShell() applies the configured network policy. allowPrivateNetworkURLs (on by
+ * default) exists so the Encoder can reach a Streamer on a private network: a private, loopback or
+ * unresolvable address is then accepted only on that Streamer's own host and port, where Video::queue()
+ * sends its originals from. Explicit trustedPrivateDomains exceptions in the existing helper still apply.
+ */
+function isQueueSourceURLAllowed($url, $streamerURL)
+{
+    global $global;
+    if (empty(getExternalHttpUrlForShell($url, 'queue source'))) {
+        return false;
+    }
+    if (empty($global['allowPrivateNetworkURLs'])) {
+        return true;
+    }
+    $allowPrivateNetworkURLs = $global['allowPrivateNetworkURLs'];
+    $global['allowPrivateNetworkURLs'] = false;
+    try {
+        $isPublic = !empty(getExternalHttpUrlForShell($url, 'queue source public check'));
+    } finally {
+        $global['allowPrivateNetworkURLs'] = $allowPrivateNetworkURLs;
+    }
+    if ($isPublic) {
+        return true;
+    }
+    $origin = getQueueSourceURLOrigin($url);
+    return $origin !== false && $origin === getQueueSourceURLOrigin($streamerURL);
+}
+
+/**
+ * GHSA-96v7-pc9h-f4w7: validates the fileURI of a new job posted to view/queue.php without a
+ * videoDownloadedLink, and returns the value to store, or false. Encoder::downloadFile() copies it into
+ * videos/ (served publicly), so:
+ * - an http(s) URL must pass isQueueSourceURLAllowed(). A URL of this Encoder is refused: downloadFile()
+ *   moves such a file out of videos/, and only view/upload.php creates those jobs, without this endpoint;
+ * - anything else is a Bulk Encode path: the user must be allowed to bulk encode, and the file must have
+ *   an extension of $global['allowed'] (as view/listFiles.json.php lists them) and be outside this
+ *   Encoder's videos/ directory, which holds configuration.php and other Streamers' job files.
+ */
+function getQueueSourceFileURI($fileURI, $streamerURL, $canBulkEncode)
+{
+    global $global;
+    $fileURI = trim((string) $fileURI);
+    if ($fileURI === '' || strpos($fileURI, "\0") !== false) {
+        return false;
+    }
+    if (preg_match('/^https?:\/\//i', $fileURI)) {
+        if (!empty($global['webSiteRootURL']) && strpos($fileURI, $global['webSiteRootURL']) !== false) {
+            error_log('queue source: this Encoder URL rejected');
+            return false;
+        }
+        return isQueueSourceURLAllowed($fileURI, $streamerURL) ? $fileURI : false;
+    }
+    if (!$canBulkEncode) {
+        error_log('queue source: local path rejected, the user cannot bulk encode');
+        return false;
+    }
+    $allowed = !empty($global['allowed']) ? array_map('strtolower', (array) $global['allowed']) : [];
+    $realPath = realpath($fileURI);
+    if ($realPath === false || !is_file($realPath) || !in_array(strtolower(pathinfo($fileURI, PATHINFO_EXTENSION)), $allowed, true)) {
+        error_log('queue source: local path rejected, not a readable media file');
+        return false;
+    }
+    $videosDir = realpath($global['systemRootPath'] . 'videos');
+    if ($videosDir !== false) {
+        $videosDir = rtrim($videosDir, '\\/') . DIRECTORY_SEPARATOR;
+        $insideVideos = DIRECTORY_SEPARATOR === '\\' ? stripos($realPath, $videosDir) === 0 : strpos($realPath, $videosDir) === 0;
+        if ($insideVideos) {
+            error_log('queue source: local path inside the Encoder videos directory rejected');
+            return false;
+        }
+    }
+    return $fileURI;
+}
+
+/**
+ * GHSA-96v7-pc9h-f4w7: a videoDownloadedLink must be a remote address. Encoder::downloadFile() gives it to
+ * FTPDownloader or yt-dlp, and getYoutubeDl() moves a local path.
+ */
+function isQueueDownloadLinkAllowed($link)
+{
+    // SECURITY REVIEW (2026-11-26): network SSRF remains CONFIRMED here, including yt-dlp redirects.
+    // Deferred under the review's architecture-change limit: every downloader/extractor/media request
+    // needs job-scoped egress enforcement. A scheme or initial-host check alone does not close it.
+    // view/youtubeDl.json.php (Import Video, addVideo()) reaches the same downloaders without this
+    // endpoint, so enforce it where Encoder::downloadFile() calls getYoutubeDl()/FTPDownloader::copy().
+    $link = trim((string) $link);
+    return $link !== '' && strpos($link, "\0") === false && preg_match('/^(https?|ftps?):\/\/[^\/]/i', $link) === 1;
+}
+
+/**
+ * Resolve Location headers against the response URL, including relative paths and query-only targets.
+ */
+function getRedirectLocations($url, $headers)
+{
+    $locations = [];
+    foreach ((array) $headers as $header) {
+        if (!is_string($header) || !preg_match('/^Location:\s*(.+)$/i', trim($header), $matches)) {
+            continue;
+        }
+        $location = trim($matches[1]);
+        $parts = parse_url($url);
+        if (strpos($location, '//') === 0) {
+            $location = ($parts['scheme'] ?? 'http') . ':' . $location;
+        }
+        if (!preg_match('/^[a-z][a-z0-9+.-]*:/i', $location) && preg_match('~^https?://[^/?#]+~i', $url, $authority)) {
+            $path = $parts['path'] ?? '/';
+            if ($location[0] === '?') {
+                $location = $authority[0] . $path . $location;
+            } elseif ($location[0] === '#') {
+                $location = $authority[0] . $path . (isset($parts['query']) ? '?' . $parts['query'] : '') . $location;
+            } else {
+                $location = $authority[0] . ($location[0] === '/' ? '' : substr($path, 0, strrpos($path, '/') + 1)) . $location;
+            }
+        }
+        $locations[] = $location;
+    }
+    return $locations;
+}
+
+/**
+ * GHSA-96v7-pc9h-f4w7: downloads a remote job source into $destinationFile (under videos/, served
+ * publicly) only when the URL and every redirect target pass isQueueSourceURLAllowed() for the job's
+ * Streamer. Preserve the default stream options, but follow redirects ourselves so a refused target
+ * is never contacted. Only the final response body is written to the destination.
+ */
+function downloadQueueSourceURL($url, $destinationFile, $streamerURL)
+{
+    $options = stream_context_get_options(stream_context_get_default());
+    $followRedirects = !isset($options['http']['follow_location']) || !empty($options['http']['follow_location']);
+    $maxRequests = max(1, (int) ($options['http']['max_redirects'] ?? 20));
+    $options['http']['follow_location'] = 0;
+    $context = stream_context_create($options);
+    for ($request = 0; $request < $maxRequests; ++$request) {
+        if (!isQueueSourceURLAllowed($url, $streamerURL)) {
+            error_log('downloadQueueSourceURL: source or redirect target refused');
+            return false;
+        }
+        $input = @fopen($url, 'rb', false, $context);
+        if ($input === false) {
+            return false;
+        }
+        $meta = stream_get_meta_data($input);
+        $headers = $meta['wrapper_data'] ?? [];
+        $status = 0;
+        foreach ($headers as $header) {
+            if (preg_match('~^HTTP/\S+\s+(\d{3})~i', $header, $matches)) {
+                $status = (int) $matches[1];
+            }
+        }
+        $locations = getRedirectLocations($url, $headers);
+        if ($followRedirects && in_array($status, [300, 301, 302, 303, 307, 308], true) && !empty($locations)) {
+            fclose($input);
+            $url = end($locations);
+            continue;
+        }
+        $output = @fopen($destinationFile, 'wb');
+        if ($output === false) {
+            fclose($input);
+            return false;
+        }
+        $copied = stream_copy_to_stream($input, $output);
+        fclose($input);
+        fclose($output);
+        return $copied !== false;
+    }
+    error_log('downloadQueueSourceURL: redirect limit reached');
+    return false;
 }
 
 /**
