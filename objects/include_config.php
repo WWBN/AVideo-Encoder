@@ -32,6 +32,7 @@ if (empty($global['tablesPrefix'])) {
 }
 
 // Allow private network URLs by default for encoder-to-streamer communication
+// SECURITY REVIEW (2026-11-28, GHSA-9332-hqxq-j35j): default kept on purpose, see getExternalHttpUrlForShell().
 if (!isset($global['allowPrivateNetworkURLs'])) {
     $global['allowPrivateNetworkURLs'] = true;
 }

@@ -9,6 +9,7 @@ if (empty($_GET['totalClips'])) {
 }
 
 $url = decodeBase64UrlParameter(isset($_GET['base64Url']) ? $_GET['base64Url'] : '');
+// SECURITY REVIEW (2026-11-28, GHSA-9332-hqxq-j35j): private/metadata URLs are accepted here by default; see getExternalHttpUrlForShell().
 $url = $url === false ? false : getExternalHttpUrlForShell($url, 'getSpiritsFromVideo');
 if ($url === false) {
     die();

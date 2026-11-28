@@ -737,6 +737,7 @@ function getUpdatesFiles()
     return $updateFiles;
 }
 
+// SECURITY REVIEW (2026-11-28, GHSA-9332-hqxq-j35j): CGNAT/Azure/TEST-NET ranges not added; redirects bypass an initial-host check, see getExternalHttpUrlForShell().
 function ip_is_private($ip)
 {
     if (strpos((string) $ip, ':') !== false) {
@@ -789,6 +790,14 @@ function getExternalHttpUrlForShell($url, $context = 'remote URL')
         return false;
     }
 
+    // SECURITY REVIEW (2026-11-28, GHSA-9332-hqxq-j35j): the anonymous base64Url endpoints (getImage,
+    // getImageMP4, getLinkInfo, getSpiritsFromVideo) accept private/loopback/metadata URLs while this flag is
+    // on (the default). CONFIRMED but NOT fixed: the Streamer calls them server-to-server without credentials
+    // or job, with its own private hosts (live server m3u8, Docker/LAN video URLs), so a block breaks live and
+    // video thumbnails, and one Encoder cannot know each Streamer's hosts. Adding ranges to ip_is_private()
+    // alone does not close it: ffmpeg/yt-dlp follow redirects and HLS entries from a public URL. The impact is
+    // a reachability oracle and frames of internal HTTP media; ffmpeg does not decode plain-text responses.
+    // Closing it needs per-Streamer/job egress scoping (see isQueueDownloadLinkAllowed()).
     if (!empty($global['allowPrivateNetworkURLs'])) {
         return $url;
     }
