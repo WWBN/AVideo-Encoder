@@ -28,7 +28,7 @@ register_shutdown_function(function () use (&$finished) {
 $lock = null;
 $updateFile = '';
 try {
-    $rootPath = dirname(__DIR__) . '/';
+    $rootPath = str_replace('\\', '/', dirname(__DIR__)) . '/';
     if (!is_file($rootPath . 'videos/configuration.php')) {
         throw new RuntimeException('Install the Encoder first: videos/configuration.php is missing.');
     }
@@ -38,9 +38,13 @@ try {
     }
 
     require_once $rootPath . 'videos/configuration.php';
+    require_once $rootPath . 'objects/Configuration.php';
     $config = new Configuration();
     if (!preg_match('/^[0-9]+(?:\.[0-9]+)*$/D', (string) $config->getVersion())) {
         throw new RuntimeException('Cannot determine the installed Encoder database version.');
+    }
+    if (!is_dir($global['systemRootPath'] . 'update') || !is_readable($global['systemRootPath'] . 'update')) {
+        throw new RuntimeException('Cannot read the Encoder migration directory.');
     }
     $updateFiles = getUpdatesFiles();
     usort($updateFiles, function ($a, $b) {
