@@ -1,9 +1,23 @@
 <?php
-// Run with pcntl_fork disabled to exercise the execution path used by mod_php
-// builds without pcntl: php -d disable_functions=pcntl_fork tests/encoder-local-input-regression.php
-if (PHP_SAPI !== 'cli' || function_exists('pcntl_fork')) {
-    fwrite(STDERR, "Run this test with -d disable_functions=pcntl_fork.\n");
+// Exercises the execution path used by mod_php builds without pcntl. When pcntl_fork is available
+// (CI runs every regression with plain `php <test>`), the test re-runs itself with
+// -d disable_functions=pcntl_fork so that path is still the one being checked.
+if (PHP_SAPI !== 'cli') {
+    fwrite(STDERR, "Run this test from the PHP CLI.\n");
     exit(1);
+}
+if (function_exists('pcntl_fork')) {
+    if (getenv('ENCODER_LOCAL_INPUT_NO_PCNTL') === '1') {
+        fwrite(STDERR, "Could not disable pcntl_fork; run with -d disable_functions=pcntl_fork.\n");
+        exit(1);
+    }
+    putenv('ENCODER_LOCAL_INPUT_NO_PCNTL=1');
+    $command = escapeshellarg(PHP_BINARY) . ' -d disable_functions=pcntl_fork ' . escapeshellarg(__FILE__);
+    foreach (array_slice($argv, 1) as $argument) {
+        $command .= ' ' . escapeshellarg($argument);
+    }
+    passthru($command, $exitCode);
+    exit($exitCode);
 }
 class ObjectYPT
 {
