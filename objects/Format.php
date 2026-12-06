@@ -1132,7 +1132,7 @@ if (!class_exists('Format')) {
                 $progressFile = "{$global['systemRootPath']}videos/{$encoder_queue_id}_tmpFile_progress.txt";
                 _error_log("AVideo-Encoder Format::exec  Start Encoder [{$code}] {$progressFile} ");
                 $encoder->exec($code . " 1> \"{$progressFile}\"  2>&1", $output, $return_val);
-                if (self::progressFileHasVideosWithErrors($progressFile)) {
+                if ($return_val !== 0 || self::progressFileHasVideosWithErrors($progressFile)) {
                     _error_log("AVideo-Encoder Format::exec ERROR ($return_val) progressFile={$progressFile}" . PHP_EOL . json_encode($output));
                     $obj->msg = print_r($output, true);
                     $encoder = new Encoder($encoder_queue_id);
@@ -1141,7 +1141,7 @@ if (!class_exists('Format')) {
                     } else {
                         //if (empty($try) && self::fixFile($pathFileName, $encoder_queue_id)) {
                         if (empty($try)) {
-                            self::exec($format_id, $pathFileName, $destinationFile, $encoder_queue_id, $try + 1);
+                            return self::exec($format_id, $pathFileName, $destinationFile, $encoder_queue_id, $try + 1);
                         } else {
                             $msg = json_encode($output);
                             _error_log("AVideo-Encoder Format::exec " . $msg . ' ' . json_encode(debug_backtrace()));
@@ -1154,7 +1154,7 @@ if (!class_exists('Format')) {
                 }
             }
 
-            if ($format_id == 29 || $format_id == 30) { // it is HLS
+            if (!$obj->error && ($format_id == 29 || $format_id == 30)) { // it is HLS
                 $obj->error = !self::posProcessHLS($destinationFile, $encoder_queue_id);
                 if ($obj->error) {
                     $obj->msg = "Error on pack directory";
@@ -1167,7 +1167,7 @@ if (!class_exists('Format')) {
         {
             global $global;
 
-            if (empty($progressFilename)) {
+            if (empty($progressFilename) || !is_file($progressFilename)) {
                 _error_log("progressFileHasVideosWithErrors: file not exists {$progressFilename}");
                 return true;
             }
@@ -1185,8 +1185,8 @@ if (!class_exists('Format')) {
             preg_match_all($pattern, $content, $matches);
 
             if (empty($matches[1])) {
-                _error_log("progressFileHasVideosWithErrors: we could not detect files on the progress log, we will ignore errors" . PHP_EOL . $content);
-                return false;
+                _error_log("progressFileHasVideosWithErrors: FFmpeg did not report an output file" . PHP_EOL . $content);
+                return true;
             }
             //_error_log("progressFileHasVideosWithErrors: {$pattern} matches= " . json_encode($matches));
             foreach ($matches[1] as $value) {
