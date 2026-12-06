@@ -53,7 +53,9 @@ function replaceFFMPEG($cmd)
     if (preg_match('/-user_agent/', $cmd)) {
         return $cmd;
     }
-    return preg_replace('/^ffmpeg/i', get_ffmpeg(), $cmd);
+    // get_ffmpeg() adds the HTTP user agent again. Normalize after replacement too:
+    // the non-pcntl execution path calls this helper immediately before exec().
+    return removeUserAgentIfNotURL(preg_replace('/^ffmpeg/i', get_ffmpeg(), $cmd));
 }
 
 function removeUserAgentIfNotURL($cmd)
