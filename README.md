@@ -1,5 +1,12 @@
 # AVideo Encoder
 
+I would humbly like to thank God for giving me the necessary knowledge, motivation, resources and idea to be able to execute this project. Without God's permission this would never be possible.
+
+**For of Him, and through Him, and to Him, are all things: to whom be glory for ever. Amen.**
+`Apostle Paul in Romans 11:36`
+
+---
+
 **Media-processing queues and FFmpeg transcoding for the [AVideo platform](https://github.com/WWBN/AVideo).**
 
 Deploy the Encoder independently to convert media, generate playback formats and send processed files to your AVideo sites.
@@ -181,13 +188,7 @@ See [LICENSE](LICENSE) for the software license.
 This Software must be used for Good, never Evil. It is expressly forbidden to use AVideo to build porn sites, violence, racism or anything else that affects human integrity or denigrates the image of anyone.
 
 <details>
-<summary>Acknowledgements and project history</summary>
-
-### Acknowledgements
-I would humbly like to thank God for giving me the necessary knowledge, motivation, resources and idea to be able to execute this project. Without God's permission this would never be possible.
-
-**For of Him, and through Him, and to Him, are all things: to whom be glory for ever. Amen.**
-`Apostle Paul in Romans 11:36`
+<summary>Project history</summary>
 
 ### Official domain
 
