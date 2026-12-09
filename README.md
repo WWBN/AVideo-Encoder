@@ -1,3 +1,11 @@
+# AVideo Encoder
+
+**Media-processing queues and FFmpeg transcoding for the [AVideo platform](https://github.com/WWBN/AVideo).**
+
+Deploy the Encoder independently to convert media, generate playback formats and send processed files to your AVideo sites.
+
+[Installation guide](https://github.com/WWBN/AVideo/wiki/Private-Encoder) · [Platform documentation](https://github.com/WWBN/AVideo/wiki) · [Releases](https://github.com/WWBN/AVideo-Encoder/releases) · [Maintainer](https://github.com/DanielnetoDotCom)
+
 <p align="center">
 	<img src="https://raw.githubusercontent.com/WWBN/AVideo-Encoder/master/view/img/logo.png" alt="AVideo Encoder" />
 </p>
@@ -12,17 +20,6 @@
 	<a href="https://github.com/WWBN/AVideo-Encoder/network/members"><img src="https://img.shields.io/github/forks/WWBN/AVideo-Encoder?style=flat-square" alt="GitHub Forks"/></a>
 	<a href="https://github.com/WWBN/AVideo-Encoder/commits/master"><img src="https://img.shields.io/github/last-commit/WWBN/AVideo-Encoder?style=flat-square" alt="Last Commit"/></a>
 </p>
-
-### [!IMPORTANT] Domain Update Notice
-
-Our previous domains — **youphptube.com** and **youphp.tube** — are being retired following a dispute initiated by **Google LLC (YouTube)**.
-Although we firmly believe that **YouPHPTube** has always been an **independent, open-source project**, created to empower developers and organizations to host their own video platforms, we have decided to **respect the process and move forward peacefully**.
-
-🆕 **Please update your bookmarks and references to the new official domain:**
-
-👉 [https://streamphp.com/](https://streamphp.com/)
-
-Thank you for your continued support and for standing with open-source freedom.
 
 ## Introduction to the AVideo Encoder
 
@@ -46,22 +43,13 @@ AVideo is an open source video platform that lets you run your own video site, i
 - Public encoder: <a href="https://encoder.avideo.com/" target="_blank">encoder.avideo.com</a>
 - Encoder network: <a href="http://git-encoder-network.avideo.tube/" target="_blank">AVideo Encoder Network</a>
 - Installation tutorial: <a href="https://tutorials.avideo.com/video/streamer-and-encoder" target="_blank">Streamer and Encoder tutorial</a>
-- Local Encoder (encode on your own computer, no Encoder server): <a href="https://github.com/YPT-ME/Local-Encoder/releases/latest" target="_blank">download the latest version</a> · <a href="https://github.com/YPT-ME/Local-Encoder" target="_blank">source code</a>
+- Local Encoder (desktop video preparation; complements the Web Encoder): <a href="https://github.com/YPT-ME/Local-Encoder/releases/latest" target="_blank">download the latest version</a> · <a href="https://github.com/YPT-ME/Local-Encoder" target="_blank">source code</a>
 
 ## 🌐 Demo Instances
 
 - **[AVideo Platform Full-Access Demo](http://demo.avideo.com/)** — **User**: admin / **Password**: 123 (non-admin, comment-only: test / test)
 - **[AVideo Platform Flix Demo](https://flix.avideo.com/)** — **User**: test / **Password**: test
 - **[AVideo Platform Gallery Demo](https://tutorials.avideo.com/)** — comment/like/subscribe only, uploads disabled
-
-# First thing...
-I would humbly like to thank God for giving me the necessary knowledge, motivation, resources and idea to be able to execute this project. Without God's permission this would never be possible.
-
-**For of Him, and through Him, and to Him, are all things: to whom be glory for ever. Amen.**
-`Apostle Paul in Romans 11:36`
-# This Software must be used for Good, never Evil. It is expressly forbidden to use AVideo to build porn sites, violence, racism or anything else that affects human integrity or denigrates the image of anyone.
-
-# Now you can read the rest...
 
 ## Important Information
 
@@ -97,7 +85,7 @@ The public encoder cannot reliably push media back to streamer instances that ar
 
 In these cases, a private encoder installation is required.
 
-If you do not want to run an encoder server at all, [Local Encoder](https://github.com/YPT-ME/Local-Encoder/releases/latest) (Windows, macOS, Linux) encodes on your own computer and uploads the finished files to your site.
+For desktop video preparation, [Local Encoder](https://github.com/YPT-ME/Local-Encoder/releases/latest) (Windows, macOS, Linux) encodes on your own computer and uploads the finished files to your site. Keep a working Web Encoder configured for server-side media services; [see the component requirements](https://github.com/YPT-ME/Local-Encoder/blob/main/docs/encoder-parity.md#avideo-services-that-still-require-the-web-encoder).
 
 # AVideo Platform Script
 Go get it <a href="https://github.com/WWBN/AVideo" target="_blank">here</a>
@@ -185,3 +173,31 @@ Encountered an issue? Our [error identification guide](https://github.com/WWBN/A
 ## 🌟 AVideo Platform Certified Support
 
 Require specialized assistance? Our team of certified AVideo Platform developers is here to help. For professional support and expert consulting on installation, consulting, or plugins, reach out to [Daniel Neto](https://streamphp.com/marketplace/). We're committed to ensuring a seamless and effective AVideo Encoder installation and setup.
+
+## License and intended use
+
+See [LICENSE](LICENSE) for the software license.
+
+This Software must be used for Good, never Evil. It is expressly forbidden to use AVideo to build porn sites, violence, racism or anything else that affects human integrity or denigrates the image of anyone.
+
+<details>
+<summary>Acknowledgements and project history</summary>
+
+### Acknowledgements
+I would humbly like to thank God for giving me the necessary knowledge, motivation, resources and idea to be able to execute this project. Without God's permission this would never be possible.
+
+**For of Him, and through Him, and to Him, are all things: to whom be glory for ever. Amen.**
+`Apostle Paul in Romans 11:36`
+
+### Official domain
+
+Our previous domains — **youphptube.com** and **youphp.tube** — are being retired following a dispute initiated by **Google LLC (YouTube)**.
+Although we firmly believe that **YouPHPTube** has always been an **independent, open-source project**, created to empower developers and organizations to host their own video platforms, we have decided to **respect the process and move forward peacefully**.
+
+🆕 **Please update your bookmarks and references to the new official domain:**
+
+👉 [https://streamphp.com/](https://streamphp.com/)
+
+Thank you for your continued support and for standing with open-source freedom.
+
+</details>
