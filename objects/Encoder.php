@@ -804,6 +804,14 @@ class Encoder extends ObjectYPT
         if (!empty($q->getVideoDownloadedLink())) {
             $videoURL = $q->getVideoDownloadedLink();
 
+            $sourceStreamer = new Streamer($q->getStreamers_id());
+            if (!isEncoderImportAllowed($videoURL, $sourceStreamer->getSiteURL())) {
+                $obj->error = true;
+                $obj->msg = 'This import address is not allowed.';
+                _error_log('downloadFile: import source refused queue_id=' . intval($queue_id));
+                self::setStatusError($queue_id, $obj->msg, true);
+                return $obj;
+            }
             if (isFTPURL($videoURL)) {
                 require_once __DIR__ . '/FTPDownloader.php';
                 FTPDownloader::copy($videoURL, $obj->pathFileName);

@@ -10,6 +10,8 @@
  * https://opensource.org/licenses/MIT
  */
 
+require_once dirname(__DIR__, 4) . '/objects/UploadMedia.php';
+
 class UploadHandler
 {
 
@@ -90,7 +92,7 @@ class UploadHandler
             //     3. Set to 3 to send a X-Accel-Redirect header for nginx
             // If set to 2 or 3, adjust the upload_url option to the base path of
             // the redirect parameter, e.g. '/files/'.
-            'download_via_php' => false,
+            'download_via_php' => 1,
             // Read files in chunks to avoid memory limits when download_via_php
             // is enabled, set to 0 to disable chunked reading of files:
             'readfile_chunk_size' => 10 * 1024 * 1024, // 10 MiB
@@ -1169,6 +1171,15 @@ class UploadHandler
                 );
             }
             $file_size = $this->get_file_size($file_path, $append_file);
+            if (UploadMedia::unsafePrefix($file_path)) {
+                if (is_file($file_path) && !is_link($file_path)) {
+                    unlink($file_path);
+                }
+                error_log('Upload rejected: invalid chunk content, streamers_id=' . intval(Login::getStreamerId()));
+                $this->header('HTTP/1.1 415 Unsupported Media Type');
+                $file->error = $this->get_error_message('accept_file_types');
+                return $file;
+            }
             if ($file_size === $file->size) {
                 $file->url = $this->get_download_url($file->name);
                 if ($this->is_valid_image_file($file_path)) {
@@ -1300,16 +1311,16 @@ class UploadHandler
                 )
             );
         }
-        $file_path = $this->get_upload_path($file_name, $this->get_version_param());
+        // No arbitrary version directories. Only serve this Streamer's own file as a download.
+        $file_path = $this->get_upload_path($file_name);
+        if (is_link($file_path) || !preg_match($this->options['accept_file_types'], $file_name)
+            || !empty($this->get_query_param('version')) || UploadMedia::unsafePrefix($file_path)) {
+            return $this->header('HTTP/1.1 404 Not Found');
+        }
         // Prevent browsers from MIME-sniffing the content-type:
         $this->header('X-Content-Type-Options: nosniff');
-        if (!preg_match($this->options['inline_file_types'], $file_name)) {
-            $this->header('Content-Type: application/octet-stream');
-            $this->header('Content-Disposition: attachment; filename="'.$file_name.'"');
-        } else {
-            $this->header('Content-Type: '.$this->get_file_type($file_path));
-            $this->header('Content-Disposition: inline; filename="'.$file_name.'"');
-        }
+        $this->header('Content-Type: application/octet-stream');
+        $this->header("Content-Disposition: attachment; filename*=UTF-8''" . rawurlencode($file_name));
         $this->header('Content-Length: '.$this->get_file_size($file_path));
         $this->header('Last-Modified: '.gmdate('D, d M Y H:i:s T', filemtime($file_path)));
         $this->readfile($file_path);

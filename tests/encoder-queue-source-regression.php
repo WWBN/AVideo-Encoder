@@ -204,6 +204,13 @@ try {
     // videoDownloadedLink
     expectQueue(isQueueDownloadLinkAllowed('https://www.youtube.com/watch?v=abc'), 'Remote download link is accepted');
     expectQueue(isQueueDownloadLinkAllowed('ftp://ftp.example.test/video.mp4'), 'FTP download link is accepted');
+    expectQueue(!isEncoderImportAllowed('http://10.0.0.3/media', 'https://203.0.113.20/'), 'Unrelated private import is refused');
+    expectQueue(!isEncoderImportAllowed('http://[::1]/media', 'https://203.0.113.20/'), 'Loopback import is refused');
+    expectQueue(isEncoderImportAllowed('http://10.0.0.3/media', 'https://10.0.0.3/'), 'Private Streamer keeps its own host');
+    expectQueue(!isEncoderImportAllowed('http://10.0.0.3:8080/media', 'https://10.0.0.3/'), 'Different service on the same host is refused');
+    expectQueue(!isEncoderImportAllowed('ftp://10.0.0.3/media', 'https://10.0.0.3/'), 'FTP does not inherit the web host exception');
+    expectQueue(!isEncoderImportAllowed('https://203.0.113.20/logo.PNG?size=1', ''), 'An image URL is not a video import');
+    expectQueue(isEncoderImportAllowed('https://203.0.113.20/watch?v=abc', ''), 'Public media page import is accepted');
     expectQueue(!isQueueDownloadLinkAllowed('/var/www/html/Encoder/videos/encoder-version.lock'), 'Local download link is refused');
     expectQueue(!isQueueDownloadLinkAllowed('file:///etc/passwd'), 'file:// download link is refused');
 

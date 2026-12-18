@@ -952,13 +952,35 @@ function getQueueSourceFileURI($fileURI, $streamerURL, $canBulkEncode)
  */
 function isQueueDownloadLinkAllowed($link)
 {
-    // SECURITY REVIEW (2026-11-26): network SSRF remains CONFIRMED here, including yt-dlp redirects.
-    // Deferred under the review's architecture-change limit: every downloader/extractor/media request
-    // needs job-scoped egress enforcement. A scheme or initial-host check alone does not close it.
-    // view/youtubeDl.json.php (Import Video, addVideo()) reaches the same downloaders without this
-    // endpoint, so enforce it where Encoder::downloadFile() calls getYoutubeDl()/FTPDownloader::copy().
+    if (!is_string($link)) {
+        return false;
+    }
     $link = trim((string) $link);
     return $link !== '' && strpos($link, "\0") === false && preg_match('/^(https?|ftps?):\/\/[^\/]/i', $link) === 1;
+}
+
+// Check the initial destination before metadata lookup and again when a worker picks up
+// the job. Extractor redirects and subrequests still need network-level egress controls.
+function isEncoderImportAllowed($link, $streamerURL)
+{
+    if (!isQueueDownloadLinkAllowed($link)) {
+        return false;
+    }
+    $parts = parse_url(trim($link));
+    if (empty($parts['host']) || str_contains($link, '\\') || preg_match('/[\x00-\x1f]/', $link)) {
+        return false;
+    }
+    // Keep credentials and signed query strings out of validation logs. Only the
+    // destination is needed here. FTP has no same-Streamer HTTP port exception.
+    $ftp = isFTPURL(trim($link));
+    $origin = ($ftp ? 'https' : strtolower($parts['scheme'])) . '://' . $parts['host'];
+    if (isset($parts['port'])) {
+        $origin .= ':' . $parts['port'];
+    }
+    if (!$ftp && preg_match('/\.(?:png|jpe?g|gif|webp|svg)$/i', rawurldecode($parts['path'] ?? ''))) {
+        return false;
+    }
+    return isQueueSourceURLAllowed($origin . '/', $ftp ? '' : $streamerURL);
 }
 
 /**

@@ -34,6 +34,12 @@ if (empty($_REQUEST['videoURL'])) {
             error_log("youtubeDl.json: No streamer site found");
             $obj->msg = "There is no streamer site";
         } else {
+            $sourceStreamer = new Streamer($streamers_id);
+            if (!isEncoderImportAllowed($_REQUEST['videoURL'], $sourceStreamer->getSiteURL())) {
+                error_log('Import source refused, streamers_id=' . intval($streamers_id));
+                http_response_code(400);
+                die(json_encode(['error' => true, 'msg' => 'This import address is not allowed.']));
+            }
             error_log("youtubeDl.json: Streamer ID found: {$streamers_id}");
             // if it is a channel
             $rexexp = "/^(http(s)?:\\/\\/)?((w){3}.)?youtu(be|.be)?(\\.com)?\\/(channel|user).+/";

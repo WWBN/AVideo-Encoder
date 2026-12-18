@@ -44,7 +44,7 @@ if (empty($e->getId())) {
     // GHSA-96v7-pc9h-f4w7: the source is copied into videos/, which is served publicly. With a
     // videoDownloadedLink, Encoder::downloadFile() downloads that link and never fetches fileURI.
     if (!empty($_POST['videoDownloadedLink'])) {
-        $queueSourceAllowed = isQueueDownloadLinkAllowed($_POST['videoDownloadedLink']);
+        $queueSourceAllowed = isEncoderImportAllowed($_POST['videoDownloadedLink'], $s->getSiteURL());
     } else {
         $queueFileURI = getQueueSourceFileURI($_POST['fileURI'], $s->getSiteURL(), Login::canBulkEncode());
         $queueSourceAllowed = $queueFileURI !== false;
