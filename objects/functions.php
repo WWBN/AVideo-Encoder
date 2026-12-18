@@ -793,7 +793,7 @@ function getExternalHttpUrlForShell($url, $context = 'remote URL')
     }
 
     // SECURITY REVIEW (2026-11-28, GHSA-9332-hqxq-j35j): the anonymous base64Url endpoints (getImage,
-    // getImageMP4, getLinkInfo, getSpiritsFromVideo) accept private/loopback/metadata URLs while this flag is
+    // getImageMP4, getSpiritsFromVideo) accept private/loopback/metadata URLs while this flag is
     // on (the default). CONFIRMED but NOT fixed: the Streamer calls them server-to-server without credentials
     // or job, with its own private hosts (live server m3u8, Docker/LAN video URLs), so a block breaks live and
     // video thumbnails, and one Encoder cannot know each Streamer's hosts. Adding ranges to ip_is_private()

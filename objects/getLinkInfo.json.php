@@ -7,9 +7,13 @@ if (empty($_GET['base64Url'])){
     die(json_encode(['error' => true, 'msg' => 'Missing base64Url']));
 }
 $link = decodeBase64UrlParameter($_GET['base64Url']);
-// SECURITY REVIEW (2026-11-28, GHSA-9332-hqxq-j35j): private/metadata URLs are accepted here by default; see getExternalHttpUrlForShell().
-$link = $link === false ? false : getExternalHttpUrlForShell($link, 'getLinkInfo');
+// Anonymous link previews have no authenticated Streamer origin. The private-network
+// setting for server-to-server media must not grant access to an arbitrary preview URL.
+if ($link !== false && !isQueueSourceURLAllowed($link, '')) {
+    $link = false;
+}
 if ($link === false) {
+    http_response_code(400);
     die(json_encode(['error' => true, 'msg' => 'Invalid URL']));
 }
 //echo base64_decode($_GET['base64Url']), "<br>";

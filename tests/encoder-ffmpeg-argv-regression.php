@@ -71,6 +71,12 @@ try {
         eval(substr($linkSource, $imageStart, $imageEnd - $imageStart));
         expectArgv($obj->imageJPGLink === $global['webSiteRootURL'] . 'getImage/' . $encoded . '/jpg', 'Generated thumbnail URL uses canonical base64 without spaces');
     }
+    foreach (['http://127.0.0.1/', 'http://10.0.0.1/', 'http://[::1]/', 'http://169.254.1.1/'] as $private) {
+        $_GET = ['base64Url' => base64_encode($private)];
+        eval(substr($linkSource, $linkStart, $linkEnd - $linkStart));
+        expectArgv($link === false && $global['allowPrivateNetworkURLs'] === true,
+            'Public link preview refuses a private address without changing media policy');
+    }
     foreach (['a', '====', base64_encode("https://example.com/\0")] as $input) {
         expectArgv(decodeBase64UrlParameter($input) === false, 'Invalid base64 rejected');
     }
