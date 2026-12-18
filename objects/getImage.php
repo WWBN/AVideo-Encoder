@@ -32,12 +32,13 @@ header('Access-Control-Allow-Origin: *');
 // URL and the paths are always single arguments, whatever characters they contain.
 $url = decodeBase64UrlParameter(isset($_GET['base64Url']) ? $_GET['base64Url'] : '');
 if ($url === false) {
+    http_response_code(400);
     error_log('getImage: invalid base64Url rejected');
     die();
 }
-// SECURITY REVIEW (2026-11-28, GHSA-9332-hqxq-j35j): private/metadata URLs are accepted here by default; see getExternalHttpUrlForShell().
 $url = getExternalHttpUrlForShell($url, 'getImage');
 if ($url === false) {
+    http_response_code(400);
     die();
 }
 $format = is_string($_GET['format']) ? $_GET['format'] : '';
