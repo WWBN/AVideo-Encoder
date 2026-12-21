@@ -110,6 +110,7 @@ $t['The encoded output and original input are missing. This job cannot be recove
 $t['The encode process will be slow'] = 'The encode process will be slow';
 $t['The job account cannot edit this video. Automatic recovery is blocked. Encoded files were kept.'] = 'The job account cannot edit this video. Automatic recovery is blocked. Encoded files were kept.';
 $t['These accounts have unresolved Encoder alert delivery failures from the last 24 hours.'] = 'These accounts have unresolved Encoder alert delivery failures from the last 24 hours.';
+$t['The site answered with a redirect. Check the site URL configured in the Encoder (http/https, www) and any login/CSRF protection or proxy in front of the site.'] = 'The site answered with a redirect. Check the site URL configured in the Encoder (http/https, www) and any login/CSRF protection or proxy in front of the site.';
 $t['The site is temporarily unavailable. Recovery will retry automatically after a delay. Files were kept.'] = 'The site is temporarily unavailable. Recovery will retry automatically after a delay. Files were kept.';
 $t['The site rejected the saved job authorization. Automatic recovery needs valid site access. Files were kept.'] = 'The site rejected the saved job authorization. Automatic recovery needs valid site access. Files were kept.';
 $t['The video will be replaced with this new file, are you sure you want to proceed?'] = 'The video will be replaced with this new file, are you sure you want to proceed?';

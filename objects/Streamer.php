@@ -161,8 +161,7 @@ if (!class_exists('Streamer')) {
                 || empty(getExternalHttpUrlForShell($url, 'Streamer::refreshAuthentication'))) {
                 return false;
             }
-            $curl = curl_init($url);
-            curl_setopt_array($curl, [
+            list($body, $status, $redirectURL) = $this->executeSiteRequest($url, [
                 CURLOPT_POST => true,
                 CURLOPT_POSTFIELDS => http_build_query($fields),
                 CURLOPT_USERAGENT => getSelfUserAgent(),
@@ -174,9 +173,14 @@ if (!class_exists('Streamer')) {
                 CURLOPT_FOLLOWLOCATION => false,
                 CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
             ]);
-            $body = curl_exec($curl);
-            $status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
-            curl_close($curl);
+            if ($status >= 300 && $status < 400) {
+                // Never follow it (credentials are posted). Log only where it points, without
+                // userinfo, query or fragment, and never the posted fields.
+                _error_log('Streamer::requestSiteJSON redirected streamers_id=' . (int) $this->getId()
+                    . ' endpoint=' . $endpoint . ' status=' . (int) $status
+                    . ' target=' . self::describeRedirectTarget($redirectURL));
+                return (object) ['error' => true, 'code' => 'streamer_redirected', 'retryable' => false];
+            }
             if ($status === 404) {
                 return (object) ['error' => true, 'code' => 'status_endpoint_unavailable'];
             }
@@ -184,6 +188,29 @@ if (!class_exists('Streamer')) {
                 return (object) ['error' => true, 'code' => $status === 429 ? 'authentication_throttled' : 'streamer_unavailable', 'retryable' => true];
             }
             return $status === 200 ? json_decode($body) : false;
+        }
+
+        // Test seam around the curl call only; returns [body, HTTP status, redirect URL].
+        protected function executeSiteRequest($url, #[\SensitiveParameter] array $options)
+        {
+            $curl = curl_init($url);
+            curl_setopt_array($curl, $options);
+            $body = curl_exec($curl);
+            $status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+            $redirectURL = curl_getinfo($curl, CURLINFO_REDIRECT_URL);
+            curl_close($curl);
+            return [$body, $status, $redirectURL];
+        }
+
+        // host[:port]/path only, printable ASCII, capped.
+        private static function describeRedirectTarget($location)
+        {
+            $parts = is_string($location) && $location !== '' ? parse_url($location) : false;
+            if (!is_array($parts) || empty($parts['host'])) {
+                return '(none)';
+            }
+            $target = $parts['host'] . (isset($parts['port']) ? ':' . (int) $parts['port'] : '') . ($parts['path'] ?? '');
+            return substr(preg_replace('/[^\x21-\x7E]/', '', $target), 0, 200);
         }
 
         public function refreshAuthentication(
@@ -197,6 +224,10 @@ if (!class_exists('Streamer')) {
             // and its admin/owner identity unchanged. Never send credentials in the URL.
             $response = $this->requestAuthentication($password === null ? $this->getPass() : $password, $password === null);
             if (!is_object($response) || !isset($response->isLogged)) {
+                if (is_object($response) && ($response->code ?? '') === 'streamer_redirected') {
+                    // Not transient: "try again later" would hide a site URL/proxy misconfiguration.
+                    $result['msg'] = 'The site answered with a redirect. Check the site URL configured in the Encoder (http/https, www) and any login/CSRF protection or proxy in front of the site.';
+                }
                 return $result;
             }
             if (empty($response->isLogged)) {

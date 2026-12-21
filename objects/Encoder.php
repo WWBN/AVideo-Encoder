@@ -1435,6 +1435,7 @@ class Encoder extends ObjectYPT
             'uploads_disabled' => __('Uploads are disabled for the job account. Automatic recovery is blocked. Encoded files were kept.'),
             'authentication_throttled' => __('Site login is temporarily rate limited. Recovery will retry automatically after a delay. Files were kept.'),
             'streamer_unavailable' => __('The site is temporarily unavailable. Recovery will retry automatically after a delay. Files were kept.'),
+            'streamer_redirected' => __('The site answered with a redirect. Check the site URL configured in the Encoder (http/https, www) and any login/CSRF protection or proxy in front of the site.'),
             'output_missing' => __('The encoded output and original input are missing. This job cannot be recovered automatically.'),
             'conversion_failed' => __('FFmpeg could not produce valid output. See the conversion diagnostics. Files were kept.'),
             'output_corrupted' => __('Output validation failed and automatic re-encoding could not recover this job. Files were kept.'),
@@ -1457,7 +1458,7 @@ class Encoder extends ObjectYPT
         }
         $known = ['ready', 'status_endpoint_unavailable', 'destination_deleted', 'destination_unavailable',
             'destination_access_denied', 'authentication_required', 'uploads_disabled',
-            'authentication_throttled', 'streamer_unavailable'];
+            'authentication_throttled', 'streamer_unavailable', 'streamer_redirected'];
         if (!is_object($response) || !in_array($response->code ?? '', $known, true)) {
             $response = (object) ['error' => true, 'code' => 'streamer_unavailable'];
         }
