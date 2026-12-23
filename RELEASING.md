@@ -162,19 +162,19 @@ retained as the `release-plan` Actions artifact for 90 days.
 Use Node 22.14 or a compatible newer Node version:
 
 ```powershell
-npm ci --prefix .github/release --ignore-scripts
-npm test --prefix .github/release
-$env:GITHUB_REPOSITORY = 'WWBN/AVideo' # use WWBN/AVideo-Encoder in that checkout
-node .github/release/release.mjs plan
+npm ci --prefix tools/release --ignore-scripts
+npm test --prefix tools/release
+$env:GITHUB_REPOSITORY = 'WWBN/AVideo-Encoder'
+node tools/release/release.mjs plan
 ```
 
 Fetch tags first if the clone is stale. No token is required for public API
 reads, subject to GitHub rate limits. The ignored local file
-`.github/release/release-plan.json` contains the preview. Local planning alone
+`tools/release/release-plan.json` contains the preview. Local planning alone
 does not run the application suites or establish release readiness. Publish
 through the workflow so the required test dependencies are enforced.
 
-Release dependencies are isolated under `.github/release` and locked with
+Release dependencies are isolated under `tools/release` and locked with
 `package-lock.json`; they do not change the application's npm/Composer files.
 
 ## Failure and retry

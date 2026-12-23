@@ -33,18 +33,17 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22.14.0'
-      - run: npm ci --prefix .github/release --ignore-scripts
-      - run: npm test --prefix .github/release
+      - run: npm ci --prefix tools/release --ignore-scripts
+      - run: npm test --prefix tools/release
       - name: Calculate release from published baseline (read-only)
         id: plan
-        run: node .github/release/release.mjs plan
+        run: node tools/release/release.mjs plan
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@v7
         with:
           name: release-plan
-          path: .github/release/release-plan.json
-          include-hidden-files: true
+          path: tools/release/release-plan.json
           retention-days: 90
           if-no-files-found: error
 
@@ -81,12 +80,12 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22.14.0'
-      - run: npm ci --prefix .github/release --ignore-scripts
+      - run: npm ci --prefix tools/release --ignore-scripts
       - uses: actions/download-artifact@v8
         with:
           name: release-plan
-          path: .github/release
+          path: tools/release
       - name: Publish the tested commit
-        run: node .github/release/release.mjs publish
+        run: node tools/release/release.mjs publish
         env:
           GH_TOKEN: ${{ github.token }}

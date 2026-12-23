@@ -157,7 +157,7 @@ export async function publishPlan(plan, { cwd = process.cwd(), request = githubR
 
 async function main() {
   const cwd = resolve(fileURLToPath(new URL('../..', import.meta.url)));
-  const file = resolve(cwd, '.github/release/release-plan.json');
+  const file = fileURLToPath(new URL('./release-plan.json', import.meta.url));
   if (process.argv[2] === 'plan') {
     const plan = await createPlan({
       cwd, repo: process.env.GITHUB_REPOSITORY,

@@ -12,9 +12,9 @@ updates:
       - dependency-name: jquery
         update-types: ["version-update:semver-major"]
 
-  # Release automation (CI only).
+  # Keep release npm manifests outside .github so Dependabot can open update PRs.
   - package-ecosystem: npm
-    directory: /.github/release
+    directory: /tools/release
     schedule:
       interval: weekly
     groups:

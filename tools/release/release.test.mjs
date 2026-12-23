@@ -1,10 +1,19 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { analyze, createPlan, latestStable, publishPlan, versionOf } from './release.mjs';
+
+test('Dependabot tracks the release package outside the protected .github directory', () => {
+  const root = new URL('../../', import.meta.url);
+  const directory = new URL('.', import.meta.url).pathname.slice(root.pathname.length, -1);
+  assert.ok(directory && !directory.startsWith('.github/'));
+  const config = readFileSync(new URL('.github/dependabot.yml', root), 'utf8');
+  const npmDirectories = Array.from(config.matchAll(/- package-ecosystem: npm\s+directory: (\S+)/g), m => m[1]);
+  assert.ok(npmDirectories.includes('/' + directory));
+});
 
 test('legacy tags normalize without resetting or including prereleases', () => {
   assert.equal(versionOf('29.0'), '29.0.0');
