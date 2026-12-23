@@ -400,7 +400,9 @@ if (!class_exists('Login')) {
 
                 $user = $streamer->getUser();
                 $pass = $streamer->getPass(); // This should be the encoded password
-                $streamerURL = $streamer->getStreamerURL();
+                // The row's own site (getSiteURL() honors forceStreamerSiteURL). The static
+                // getStreamerURL() would follow the request, session or first row instead.
+                $streamerURL = $streamer->getSiteURL();
 
                 if (empty($user) || empty($pass) || empty($streamerURL)) {
                     _error_log("Login::retryLoginWithDatabaseCredentials - Missing credentials: user=$user, pass=" . (empty($pass) ? 'empty' : 'set') . ", url=$streamerURL");
