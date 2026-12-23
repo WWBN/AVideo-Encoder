@@ -6,8 +6,12 @@
         <p>
             <span class="fas fa-link"></span>
             <strong><?php echo __('Streamer URL'); ?>:</strong>
-            <a href="<?php echo Login::getStreamerURL(); ?>" target="_blank">
-                <?php echo Login::getStreamerURL(); ?>
+            <?php
+            // Follows the request's webSiteRootURL on a page that holds the session's user and password: encode it.
+            $safeInfoStreamerURL = htmlspecialchars((string) Login::getStreamerURL(), ENT_QUOTES, 'UTF-8');
+            ?>
+            <a href="<?php echo $safeInfoStreamerURL; ?>" target="_blank">
+                <?php echo $safeInfoStreamerURL; ?>
             </a>
         </p>
         <p>

@@ -277,6 +277,18 @@ if (!class_exists('Login')) {
         }
 
         /**
+         * The site this session logged in to, or an empty string. Use it wherever the session's
+         * user and password are sent: unlike getStreamerURL(), it never follows the request's
+         * webSiteRootURL.
+         */
+        static function getSessionStreamerURL() {
+            global $global;
+            $site = !empty($global['forceStreamerSiteURL']) ? $global['forceStreamerSiteURL'] : ($_SESSION['login']->streamer ?? '');
+            $site = is_string($site) ? trim($site) : '';
+            return !empty($site) ? addLastSlash($site) : '';
+        }
+
+        /**
          * Host, explicit port and path of a site address, or an empty string when it is not one.
          * http and https are the same site.
          */

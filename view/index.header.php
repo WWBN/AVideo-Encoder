@@ -1,4 +1,8 @@
     <?php
+    // canUpload() also attempts cookie login. Check the resulting session before loading any Streamer scripts.
+    if (Login::canUpload() || !empty($_SESSION['login']->isLogged) || !empty($global['forceStreamerSiteURL'])) {
+        $streamerURL = Login::getSessionStreamerURL();
+    }
     $safeStreamerURL = htmlspecialchars((string) $streamerURL, ENT_QUOTES, 'UTF-8');
     ?>
     <meta charset="utf-8">
@@ -7,15 +11,18 @@
     <meta name="author" content="">
 
     <title>Encoder</title>
+    <?php if ($streamerURL !== '') { ?>
     <link rel="apple-touch-icon" sizes="180x180" href="<?php echo $safeStreamerURL; ?>videos/favicon.png" />
     <link rel="icon" type="image/png" href="<?php echo $safeStreamerURL; ?>videos/favicon.png" />
     <link rel="shortcut icon" href="<?php echo $safeStreamerURL; ?>videos/favicon.ico" sizes="16x16,24x24,32x32,48x48,144x144" />
     <meta name="msapplication-TileImage" content="<?php echo $safeStreamerURL; ?>videos/favicon.png">
+    <?php } ?>
 
     <script src="<?php echo $global['webSiteRootURL']; ?>view/js/setTimezoneCookie.js" type="text/javascript"></script>
     <script src="<?php echo $global['webSiteRootURL']; ?>node_modules/jquery/dist/jquery.min.js" type="text/javascript"></script>
     <link href="<?php echo $global['webSiteRootURL']; ?>node_modules/bootstrap/dist/css/bootstrap.min.css" rel="stylesheet" type="text/css" />
     <script src="<?php echo $global['webSiteRootURL']; ?>node_modules/bootstrap/dist/js/bootstrap.min.js" type="text/javascript"></script>
+    <?php if ($streamerURL !== '') { ?>
     <script src="<?php echo $safeStreamerURL; ?>node_modules/sweetalert/dist/sweetalert.min.js" type="text/javascript"></script>
     <link href="<?php echo $safeStreamerURL; ?>node_modules/@fortawesome/fontawesome-free/css/all.min.css" rel="stylesheet" type="text/css" />
     <link href="<?php echo $safeStreamerURL; ?>node_modules/jquery-toast-plugin/dist/jquery.toast.min.css" rel="stylesheet" type="text/css" />
@@ -23,6 +30,7 @@
 
     <script src="<?php echo $safeStreamerURL; ?>view/js/script.js" type="text/javascript"></script>
     <script src="<?php echo $safeStreamerURL; ?>node_modules/js-cookie/dist/js.cookie.js" type="text/javascript"></script>
+    <?php } ?>
 
     <script src="<?php echo $global['webSiteRootURL']; ?>view/js/polyfill.min.js" type="text/javascript"></script>
 
@@ -35,9 +43,11 @@
     <noscript>
         <link rel="stylesheet" href="<?php echo $global['webSiteRootURL']; ?>view/jquery-file-upload/css/jquery.fileupload-ui-noscript.css" />
     </noscript>
+    <?php if ($streamerURL !== '') { ?>
     <link href="<?php echo $safeStreamerURL; ?>view/css/DataTables/datatables.min.css" rel="stylesheet" type="text/css" />
     <script src="<?php echo $safeStreamerURL; ?>view/css/DataTables/datatables.min.js" type="text/javascript"></script>
     <script src="<?php echo $safeStreamerURL; ?>view/js/avideoDataTable.js?cache=<?php echo filemtime(__FILE__); ?>" type="text/javascript"></script>
+    <?php } ?>
     <script src="<?php echo $global['webSiteRootURL']; ?>view/js/encoderDataTable.js?cache=<?php echo filemtime(__DIR__ . '/js/encoderDataTable.js'); ?>" type="text/javascript"></script>
 
     <script src="<?php echo $global['webSiteRootURL']; ?>view/js/main.js?<?php echo filectime($global['systemRootPath'] . 'view/js/main.js'); ?>" type="text/javascript"></script>
@@ -45,6 +55,7 @@
     <link href="<?php echo $global['webSiteRootURL']; ?>view/css/update.css?<?php echo filemtime(__DIR__ . '/css/update.css'); ?>" rel="stylesheet" type="text/css" />
     <link href="<?php echo $global['webSiteRootURL']; ?>view/css/monitor.css?<?php echo filemtime(__DIR__ . '/css/monitor.css'); ?>" rel="stylesheet" type="text/css" />
 
+    <?php if ($streamerURL !== '') { ?>
     <link href="<?php echo $safeStreamerURL; ?>view/css/main.css" rel="stylesheet" type="text/css" crossorigin="anonymous" />
     <link href="<?php echo $safeStreamerURL; ?>view/theme.css.php" rel="stylesheet" type="text/css" />
     <link href="<?php echo $safeStreamerURL; ?>node_modules/animate.css/animate.min.css" rel="stylesheet" type="text/css" />
@@ -52,6 +63,7 @@
 
     <script src="<?php echo $safeStreamerURL; ?>view/js/jquery-ui/jquery-ui.min.js" type="text/javascript"></script>
     <link href="<?php echo $safeStreamerURL; ?>view/js/jquery-ui/jquery-ui.min.css" rel="stylesheet" type="text/css" />
+    <?php } ?>
     <script>
         var webSiteRootPath = <?php echo json_encode((string) $global['webSiteRootPath'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
         var webSiteRootURL = <?php echo json_encode((string) $streamerURL, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
@@ -59,9 +71,11 @@
         var acceptFileTypes = /(\.|\/)(<?php echo implode('|', $global['allowed']); ?>)$/i;
     </script>
 
+    <?php if ($streamerURL !== '') { ?>
     <link href="<?php echo $safeStreamerURL; ?>view/css/flagstrap/css/flags.css" rel="stylesheet" type="text/css" media="print" onload="this.media='all'" />
     <link href="<?php echo $safeStreamerURL; ?>view/bootstrap/bootstrapSelectPicker/css/bootstrap-select.min.css" rel="stylesheet" type="text/css" />
     <script src="<?php echo $safeStreamerURL; ?>view/bootstrap/bootstrapSelectPicker/js/bootstrap-select.js" type="text/javascript"></script>
+    <?php } ?>
 
     <script>
         function changeLang() {

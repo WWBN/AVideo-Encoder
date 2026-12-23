@@ -1403,7 +1403,8 @@ function getPHPSessionIDURL()
     } else {
         $p = session_id();
     }
-    return "PHPSESSID={$p}";
+    // Printed in the JavaScript addresses of view/index.php
+    return 'PHPSESSID=' . urlencode($p);
 }
 
 /**
@@ -1947,9 +1948,10 @@ function getCategoriesSelect($id)
         ?>
     </select>
     <?php
-    if (Login::canCreateCategory()) {
+    $categorySite = Login::getSessionStreamerURL();
+    if (Login::canCreateCategory() && $categorySite !== '') {
     ?>
-        <button class="btn btn-primary" type="button" onclick="addNewCategory('<?php echo $_SESSION['login']->streamer; ?>');"><i class="fas fa-plus"></i></button>
+        <button class="btn btn-primary" type="button" data-site="<?php echo htmlspecialchars($categorySite, ENT_QUOTES, 'UTF-8'); ?>" onclick="addNewCategory(this.dataset.site);"><i class="fas fa-plus"></i></button>
     <?php
     }
     ?>

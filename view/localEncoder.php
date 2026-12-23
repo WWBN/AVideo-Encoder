@@ -8,7 +8,8 @@ if (!Login::isLogged() || !Login::canUpload()) {
     header('Location: ' . $global['webSiteRootURL']);
     exit;
 }
-$site = Login::getStreamerURL();
+// The session's own site: this page runs its launcher script and can request a sign-in code for the session.
+$site = Login::getSessionStreamerURL();
 $guide = EncoderLocalEncoderPromotion::getURL($site, getAdvancedCustomizedObjectData());
 if ($guide === '') { http_response_code(404); exit; }
 header('Cache-Control: no-store');

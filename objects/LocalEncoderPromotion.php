@@ -30,8 +30,9 @@ class EncoderLocalEncoderPromotion
             || !Login::isLogged() || !Login::canUpload()) {
             return false;
         }
-        $site = Login::getStreamerURL();
-        if (self::getURL($site, getAdvancedCustomizedObjectData()) === '') { return false; }
+        // The session's own site: the user and password below must never go to a request value.
+        $site = Login::getSessionStreamerURL();
+        if ($site === '' || self::getURL($site, getAdvancedCustomizedObjectData()) === '') { return false; }
         $url = getExternalHttpUrlForShell(rtrim($site, '/') . '/plugin/CustomizeAdvanced/localEncoderLogin.json.php', 'Local Encoder sign-in');
         if (empty($url)) { return false; }
         $curl = curl_init($url);

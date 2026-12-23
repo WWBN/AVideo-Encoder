@@ -114,6 +114,7 @@ try {
     expectOnlyLoginTo('https://site-b.invalid/', 'CLI worker');
     expectRelogin($resolutions === [480, 720], 'CLI worker: the re-login returns the allowed resolutions');
     expectRelogin($_SESSION['login']->streamers_id === 2, 'CLI worker: the session belongs to row B');
+    expectRelogin(Login::getSessionStreamerURL() === 'https://site-b.invalid/', 'CLI re-login keeps the row site in the session');
     expectRelogin(ObjectYPT::$rows[2]['pass'] === 'renewed-b' && ObjectYPT::$rows[1]['pass'] === 'stored-pass-a',
         'CLI worker: only row B gets the renewed password');
 
@@ -143,6 +144,27 @@ try {
     resetRelogin();
     expectRelogin(Login::getAllowedResolutions(99) === null && $GLOBALS['reloginTestRequests'] === [],
         'An unknown streamers_id sends no login');
+
+    // The first permission check can restore a session before the upload page renders.
+    resetRelogin();
+    $_REQUEST['webSiteRootURL'] = 'https://site-a.invalid/';
+    $_COOKIE = ['encoder_user' => 'bob', 'encoder_pass' => 'stored-pass-b', 'encoder_aVideoURL' => 'https://site-b.invalid'];
+    $global += ['systemRootPath' => dirname(__DIR__) . '/', 'webSiteRootURL' => 'https://encoder.invalid/',
+        'webSiteRootPath' => '/', 'allowed' => ['mp4']];
+    $streamerURL = Streamer::getStreamerURL();
+    ob_start();
+    include dirname(__DIR__) . '/view/index.header.php';
+    $header = ob_get_clean();
+    expectOnlyLoginTo('https://site-b.invalid/', 'Cookie login');
+    expectRelogin(Login::canUpload() && Login::getSessionStreamerURL() === 'https://site-b.invalid/'
+        && strpos($header, 'src="https://site-b.invalid/view/js/script.js"') !== false,
+        'Cookie login selects the restored site before loading scripts');
+    $_COOKIE = [];
+
+    resetRelogin();
+    Login::run('bob', 'stored-pass-b', 'https://https://site-b.invalid/studio', true);
+    expectRelogin(Login::getSessionStreamerURL() === 'https://site-b.invalid/studio/'
+        && Login::getSessionStreamerURL() === Login::getStreamerURL(), 'Both getters use the normalized login URL without a request override');
 } catch (Throwable $th) {
     $failure = $th;
 } finally {

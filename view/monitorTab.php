@@ -36,7 +36,7 @@ $(function () {
             $('#encoderMonitorDashboard').replaceWith(html);
             updateDot();
         }).fail(function () {
-            if (manual) { avideoToastError(failedText); }
+            if (manual) { window.avideoToastError?.(failedText); }
         }).always(function () {
             loading = false;
             $('#encoderMonitorRefresh').prop('disabled', false).find('i').removeClass('fa-spin');
@@ -68,22 +68,22 @@ $(function () {
         $.ajax({url: dismissURL, type: 'POST', dataType: 'json', timeout: 15000,
             data: {streamers_id: id, version: version, csrfToken: dismissToken}
         }).done(function (response) {
-            if (response.error) { avideoToastError(response.msg || dismissFailed); return; }
+            if (response.error) { window.avideoToastError?.(response.msg || dismissFailed); return; }
             $('[data-monitor-issue]').filter(function () {
                 return $(this).attr('data-monitor-issue') === id + ':' + version;
             }).remove();
             $('.encoder-monitor-delivery-notice').each(function () {
                 if (!$(this).find('[data-monitor-issue]').length) { $(this).remove(); }
             });
-            avideoToastSuccess(response.msg);
+            window.avideoToastSuccess?.(response.msg);
             refresh(false);
         }).fail(function (xhr) {
-            avideoToastError(xhr.responseJSON && xhr.responseJSON.msg || dismissFailed);
+            window.avideoToastError?.(xhr.responseJSON && xhr.responseJSON.msg || dismissFailed);
         }).always(function () { button.prop('disabled', false); });
     });
     $(document).on('click', '[data-monitor-copy]', function () {
         var text = $(this).attr('data-monitor-copy');
-        var done = function () { avideoToastSuccess(copiedText); };
+        var done = function () { window.avideoToastSuccess?.(copiedText); };
         if (navigator.clipboard && window.isSecureContext) {
             navigator.clipboard.writeText(text).then(done);
         } else if (typeof copyToClipboard === 'function') {

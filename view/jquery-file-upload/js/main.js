@@ -114,7 +114,7 @@ $(function () {
             e.preventDefault();
             var response = await createVideo();
             console.log(response);
-            if (!empty(response) && !empty(response.videos_id)) {
+            if (response && !empty(response.videos_id)) {
                 $('#videos_id').val(response.videos_id);
                 editVideos(response.videos_id);
             }else{
@@ -177,7 +177,7 @@ $(function () {
                 "categories_id": $('#categories_id_upload').val(),
                 "releaseDate": $('#releaseDate').val(),
                 "callback": $('#callback').val(),
-                "timezone": timezone,
+                "timezone": typeof timezone === "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : timezone,
                 "usergroups_id": $(".usergroups_id:checked").map(function () {
                     return $(this).val();
                 }).get(),
@@ -192,8 +192,9 @@ $(function () {
     });
 });
 async function createVideo() {
-    var editorEnabled = isEditorEnabled();
-    if(!editorEnabled){
+    // Without a site the form omits the editor and its Streamer helpers.
+    var sessionStreamerURL = ($('#sessionStreamerURL').val() || '').trim();
+    if (!sessionStreamerURL || !isEditorEnabled()) {
         console.log("Not create video");
         return false;
     }
@@ -205,7 +206,7 @@ async function createVideo() {
             title = selectedFileName.replace(/\.[^/.]+$/, "");
         }
         const response = await $.ajax({
-            url: webSiteRootURL + 'objects/videoAddNew.json.php',
+            url: sessionStreamerURL + 'objects/videoAddNew.json.php',
             type: 'POST',
             data: {
                 user: $('#user').val(),
@@ -235,7 +236,12 @@ async function createVideo() {
 }
 
 function editVideos(videos_id) {
-    var url = webSiteRootURL + 'view/managerVideosLight2.php?videos_id=' + videos_id;
+    // The URL carries the session's user and password: only the session's own site.
+    var sessionStreamerURL = ($('#sessionStreamerURL').val() || '').trim();
+    if (!sessionStreamerURL) {
+        return false;
+    }
+    var url = sessionStreamerURL + 'view/managerVideosLight2.php?videos_id=' + videos_id;
     url += '&user=' + $('#user').val();
     url += '&pass=' + $('#pass').val();
     url += '&playlists_id=' + playlists_id;

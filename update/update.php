@@ -71,7 +71,7 @@
                 <?php } else { ?>
                 <div class="alert alert-success">
                     <?php
-                    printf(__('Your update from file %s is done, click continue'), $_POST['updateFile']);
+                    printf(__('Your update from file %s is done, click continue'), htmlspecialchars($_POST['updateFile'], ENT_QUOTES, 'UTF-8'));
                     ?><hr>
                     <a class="btn btn-success" href="?done=1"> <span class="glyphicon glyphicon-ok"></span> <?php echo __('Continue'); ?> </a>
                 </div>

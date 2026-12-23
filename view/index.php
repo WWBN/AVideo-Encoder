@@ -40,7 +40,8 @@ if (empty($_COOKIE['format']) && !empty($_SESSION['format'])) {
 }
 
 $safeLang = htmlspecialchars(strtolower((string) @$_SESSION['lang']), ENT_QUOTES, 'UTF-8');
-$safeStreamerURL = htmlspecialchars((string) $streamerURL, ENT_QUOTES, 'UTF-8');
+// Keep the sign-in choice separate from the authenticated page's script source.
+$safeSignInURL = htmlspecialchars((string) $streamerURL, ENT_QUOTES, 'UTF-8');
 $safeRequestUser = htmlspecialchars((string) @$_REQUEST['user'], ENT_QUOTES, 'UTF-8');
 $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UTF-8');
 ?>
@@ -109,11 +110,13 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                 </div><!--/.nav-collapse -->
             </div>
         </nav>
+        <?php if ($streamerURL !== '') { ?>
         <script>
             $(document).ready(function() {
                 $('.selectpicker').selectpicker();
             });
         </script>
+        <?php } ?>
     <?php
     }
     ?>
@@ -132,7 +135,7 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                                 <div class="col-md-8 inputGroupContainer">
                                     <div class="input-group">
                                         <span class="input-group-addon"><i class="glyphicon glyphicon-globe"></i></span>
-                                        <input id="siteURL" placeholder="http://www.your-tube-site.com" class="form-control" type="url" value="<?php echo $safeStreamerURL; ?>" required />
+                                        <input id="siteURL" placeholder="http://www.your-tube-site.com" class="form-control" type="url" value="<?php echo $safeSignInURL; ?>" required />
                                     </div>
                                 </div>
                             </div>
@@ -171,9 +174,18 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
             <script>
                 var encodedPass = <?php
                                     // if pass all parameters submit the form
-                                    echo (!empty($streamerURL) && !empty($_REQUEST['user']) && !empty($_REQUEST['pass'])) ? 'true' : 'false';
+                                    echo (!empty($safeSignInURL) && !empty($_REQUEST['user']) && !empty($_REQUEST['pass'])) ? 'true' : 'false';
                                     ?>;
                 $(document).ready(function() {
+                    function showLoginError(message) {
+                        modal.hidePleaseWait();
+                        <?php if ($streamerURL !== '') { ?>
+                        swal("<?php echo __('Sorry!'); ?>", message, "error");
+                        <?php } else { ?>
+                        $('#loginForm [role="alert"]').remove();
+                        $('<div class="alert alert-danger" role="alert"></div>').text(message).prependTo('#loginForm');
+                        <?php } ?>
+                    }
                     $('#loginForm').submit(function(evt) {
                         evt.preventDefault();
                         modal.showPleaseWait();
@@ -191,15 +203,12 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                             type: 'post',
                             success: function(response) {
                                 if (response.error) {
-                                    modal.hidePleaseWait();
-                                    swal("<?php echo __('Sorry!'); ?>", response.error, "error");
+                                    showLoginError(response.error);
                                 } else
                                 if (!response.streamer) {
-                                    modal.hidePleaseWait();
-                                    swal("<?php echo __('Sorry!'); ?>", "<?php echo __('We could not find your streamer site!'); ?>", "error");
+                                    showLoginError("<?php echo __('We could not find your streamer site!'); ?>");
                                 } else if (!response.isLogged) {
-                                    modal.hidePleaseWait();
-                                    swal("<?php echo __('Sorry!'); ?>", "<?php echo __('Your user or password is wrong!'); ?>", "error");
+                                    showLoginError("<?php echo __('Your user or password is wrong!'); ?>");
                                 } else {
                                     var url = new URL(document.location);
                                     url.searchParams.append('justLogin', 1);
@@ -221,7 +230,7 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
 
                     <?php
                     // if pass all parameters submit the form
-                    if (!empty($streamerURL) && !empty($_GET['user']) && !empty($_GET['pass']) && empty($_GET['justLogin'])) {
+                    if (!empty($safeSignInURL) && !empty($_GET['user']) && !empty($_GET['pass']) && empty($_GET['justLogin'])) {
                         echo '$(\'#loginForm\').submit()';
                     }
                     ?>
@@ -893,6 +902,8 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                 var streamerMaxFileSize = 0;
 
                 $(document).ready(function() {
+                    <?php // Queue templates, format cookies and site status depend on the Streamer.
+                    if ($streamerURL !== '') { ?>
                     checkProgress();
 
                     $("input[name='format']").click(function() {
@@ -924,6 +935,8 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                             $('#currentStorageUsage').text((response.currentStorageUsage / 60).toFixed(2) + " <?php echo __('Minutes'); ?>");
                         }
                     });
+
+                    <?php } ?>
 
                     $("#addQueueBtn").click(function() {
                         $('#files li').each(function() {
@@ -1047,6 +1060,7 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                         }
                     });
 
+                    <?php if ($streamerURL !== '') { ?>
                     var grid = encoderDataTable("#grid", {
                         url: "queue.json?<?php echo getPHPSessionIDURL(); ?>",
                         options: {
@@ -1395,6 +1409,7 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                             });
                         });
                     });
+                    <?php } ?>
                     $('[data-toggle="tooltip"]').tooltip();
                 });
 

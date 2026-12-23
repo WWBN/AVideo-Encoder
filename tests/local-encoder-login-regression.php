@@ -8,6 +8,7 @@ class Login {
     public static function isLogged() { return self::$logged; }
     public static function canUpload() { return self::$upload; }
     public static function getStreamerURL() { return self::$site; }
+    public static function getSessionStreamerURL() { return self::$site; }
     public static function getStreamerUser() { return self::$user; }
     public static function getStreamerPass() { return self::$pass; }
 }

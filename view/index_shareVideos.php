@@ -24,7 +24,9 @@
                 </a>
             </li>
             <?php
-            if (empty($global['disableImportVideo'])) {
+            // Import confirmations and results use the Streamer's dialogs.
+            $showImportVideo = empty($global['disableImportVideo']) && $streamerURL !== '';
+            if ($showImportVideo) {
                 ?>
                 <li role="presentation">
                     <a data-toggle="tab" href="#download" role="tab" aria-controls="download">
@@ -52,7 +54,7 @@
             </div>
 
             <?php
-            if (empty($global['disableImportVideo'])) {
+            if ($showImportVideo) {
                 ?>
                 <div id="download" class="tab-pane fade">
                     <div class="alert alert-info">
@@ -181,7 +183,9 @@
             $json = json_decode($_REQUEST['callback']);
             if (!empty($json)) {
                 foreach ($json as $key => $value) {
-                    echo '<strong>' . htmlentities($key) . '</strong>: ' . $value . '<br>';
+                    // Request value on a page that holds the session's user and password: show it as text.
+                    $text = is_scalar($value) ? (string) $value : json_encode($value);
+                    echo '<strong>' . htmlentities($key) . '</strong>: ' . htmlspecialchars($text, ENT_QUOTES, 'UTF-8') . '<br>';
                 }
                 echo '<input type="hidden" class="callback" name="callback" id="callback" value="' . base64_encode(json_encode($json)) . '">';
             }

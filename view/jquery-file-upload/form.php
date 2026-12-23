@@ -8,6 +8,8 @@ if(!isset($global['videoEditorForcePlaylist'])){
     <input type="hidden" id="videos_id" name="videos_id">
     <input type="hidden" id="user" value="<?php echo $_SESSION["login"]->user; ?>">
     <input type="hidden" id="pass" value="<?php echo $_SESSION["login"]->pass; ?>">
+    <!-- js/main.js sends #user and #pass only to this site, never to the request's webSiteRootURL -->
+    <input type="hidden" id="sessionStreamerURL" value="<?php echo htmlspecialchars(Login::getSessionStreamerURL(), ENT_QUOTES, 'UTF-8'); ?>">
     <div class="form-group">
         <input type="text" class="form-control" id="title" name="title" placeholder="<?php echo __('Title'); ?>">
     </div>
@@ -64,6 +66,7 @@ if(!isset($global['videoEditorForcePlaylist'])){
                     <span class="upload-preference-icon" aria-hidden="true"><i class="fas fa-list-ul"></i></span>
                     <span class="upload-preference-text"><?php echo __('Select All'); ?></span>
                 </label>
+                <?php if (Login::getSessionStreamerURL() !== '') { ?>
                 <label class="upload-preference" for="videoEditorToggle">
                     <input type="checkbox" id="videoEditorToggle">
                     <span class="upload-preference-icon" aria-hidden="true"><i class="fas fa-pencil-alt"></i></span>
@@ -102,6 +105,7 @@ if(!isset($global['videoEditorForcePlaylist'])){
                             });
                         });
                 </script>
+                <?php } ?>
             </div>
             <!-- The global file processing state -->
             <span class="fileupload-process"></span>

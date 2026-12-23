@@ -8,10 +8,12 @@ global $releaseDateJSandCSSAdded;
 if (empty($releaseDateId)) {
     $releaseDateId = 'releaseDate';
 }
-if (!isset($releaseDateJSandCSSAdded)) {
+// This form holds the session's user and password: load scripts only from the session's own site.
+$releaseDateAssetsURL = Login::getSessionStreamerURL();
+if (!isset($releaseDateJSandCSSAdded) && $releaseDateAssetsURL !== '') {
 ?>
-    <link href="<?php echo Login::getStreamerURL(); ?>js/bootstrap-datetimepicker/css/bootstrap-datetimepicker.min.css" rel="stylesheet" type="text/css" />
-    <script src="<?php echo Login::getStreamerURL(); ?>js/bootstrap-datetimepicker/js/bootstrap-datetimepicker.min.js" type="text/javascript"></script>
+    <link href="<?php echo htmlspecialchars($releaseDateAssetsURL . 'js/bootstrap-datetimepicker/css/bootstrap-datetimepicker.min.css', ENT_QUOTES, 'UTF-8'); ?>" rel="stylesheet" type="text/css" />
+    <script src="<?php echo htmlspecialchars($releaseDateAssetsURL . 'js/bootstrap-datetimepicker/js/bootstrap-datetimepicker.min.js', ENT_QUOTES, 'UTF-8'); ?>" type="text/javascript"></script>
 <?php
     $releaseDateJSandCSSAdded = 1;
 }
@@ -81,8 +83,10 @@ if (!isset($releaseDateJSandCSSAdded)) {
     $('#<?php echo $releaseDateId; ?>Option').change(function() {
         $('#<?php echo $releaseDateId; ?>').val($(this).val());
     });
+    <?php if (!empty($releaseDateJSandCSSAdded)) { ?>
     $('#<?php echo $releaseDateId; ?>').datetimepicker({
         format: 'yyyy-mm-dd hh:ii',
         autoclose: true
     });
+    <?php } ?>
 </script>

@@ -1,5 +1,7 @@
 <?php
-if (empty($advancedCustom->doNotAllowUpdateVideoId)) {
+// The search sends this session's user and password, so it only goes to the session's own site.
+$videosIdStreamerURL = Login::isLogged() ? Login::getSessionStreamerURL() : '';
+if (empty($advancedCustom->doNotAllowUpdateVideoId) && $videosIdStreamerURL !== '') {
     ?>
         <div class="panel panel-default">
             <div class="panel-heading"><i class="fas fa-desktop"></i> <?php echo __('Update existing video'); ?></div>
@@ -16,12 +18,12 @@ if (empty($advancedCustom->doNotAllowUpdateVideoId)) {
                     minLength: 0,
                     source: function(req, res) {
                         $.ajax({
-                            url: '<?php echo Login::getStreamerURL(); ?>objects/videos.json.php?rowCount=6',
+                            url: <?php echo json_encode($videosIdStreamerURL . 'objects/videos.json.php?rowCount=6', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>,
                             data: {
                                 searchPhrase: req.term,
                                 users_id: '<?php echo Login::getStreamerUserId(); ?>',
-                                user: '<?php echo Login::getStreamerUser(); ?>',
-                                pass: '<?php echo Login::getStreamerPass(); ?>',
+                                user: <?php echo json_encode((string) Login::getStreamerUser(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>,
+                                pass: <?php echo json_encode((string) Login::getStreamerPass(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>,
                                 encodedPass: true
                             },
                             /*

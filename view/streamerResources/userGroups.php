@@ -8,7 +8,7 @@ if (empty($_SESSION['login']->userGroups) || !empty($global['hideUserGroups'])) 
         <?php echo __('User Groups'); ?>
 
         <?php
-        if (Login::isStreamerAdmin()) {
+        if (Login::isStreamerAdmin() && $streamerURL !== '') {
         ?>
             <button class="btn btn-primary pull-right" type="button" onclick="addNewUserGroup();"><i class="fas fa-plus"></i></button>
             <script>
