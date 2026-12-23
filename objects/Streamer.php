@@ -111,6 +111,10 @@ if (!class_exists('Streamer')) {
             if (substr($siteURL, -1) !== '/') {
                 $siteURL .= "/";
             }
+            // Also refuse an existing row: its site may have been removed from "Allowed Streamers"
+            if (!static::isURLAllowed($siteURL)) {
+                return false;
+            }
             if (!$encodedPass || $encodedPass === 'false') {
                 $pass = encryptPassword($pass, $siteURL);
             }
@@ -120,18 +124,14 @@ if (!class_exists('Streamer')) {
                 }
             }
 
-            if (static::isURLAllowed($siteURL)) {
-                $config = new Configuration();
-                $s = new Streamer('');
-                $s->setUser($user);
-                $s->setPass($pass);
-                $s->setSiteURL($siteURL);
-                $s->setIsAdmin(0);
-                $s->setPriority($config->getDefaultPriority());
-                return $s->save();
-            } else {
-                return false;
-            }
+            $config = new Configuration();
+            $s = new Streamer('');
+            $s->setUser($user);
+            $s->setPass($pass);
+            $s->setSiteURL($siteURL);
+            $s->setIsAdmin(0);
+            $s->setPriority($config->getDefaultPriority());
+            return $s->save();
         }
 
         protected function requestAuthentication($credential, $encoded)
@@ -319,7 +319,7 @@ if (!class_exists('Streamer')) {
             if (empty($urls)) {
                 return true;
             }
-            $allowed = explode(PHP_EOL, $urls);
+            $allowed = preg_split('/\r\n|\r|\n/', $urls);
             $allowed[] = "http://localhost/AVideo/";
             $allowed[] = "http://127.0.0.1/AVideo/";
             $allowed[] = "https://localhost/AVideo/";
