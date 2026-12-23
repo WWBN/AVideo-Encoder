@@ -242,8 +242,8 @@ function editVideos(videos_id) {
         return false;
     }
     var url = sessionStreamerURL + 'view/managerVideosLight2.php?videos_id=' + videos_id;
-    url += '&user=' + $('#user').val();
-    url += '&pass=' + $('#pass').val();
+    url += '&user=' + encodeURIComponent($('#user').val());
+    url += '&pass=' + encodeURIComponent($('#pass').val());
     url += '&playlists_id=' + playlists_id;
     avideoModalIframe(url);
 }

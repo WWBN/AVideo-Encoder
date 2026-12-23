@@ -16,7 +16,7 @@
         </p>
         <p>
             <span class="fas fa-user-circle"></span>
-            <strong><?php echo __('User'); ?>:</strong> <?php echo Login::getStreamerUser(); ?>
+            <strong><?php echo __('User'); ?>:</strong> <?php echo htmlspecialchars((string) Login::getStreamerUser(), ENT_QUOTES, 'UTF-8', false); // The Streamer already sends it through htmlentities() ?>
         </p>
         <p>
             <span class="fa-solid fa-file-upload"></span>

@@ -6,8 +6,9 @@ if(!isset($global['videoEditorForcePlaylist'])){
 <!-- <?php echo basename(__FILE__); ?> line=<?php echo __LINE__; ?> -->
 <form id="fileupload" action="" method="POST" enctype="multipart/form-data">
     <input type="hidden" id="videos_id" name="videos_id">
-    <input type="hidden" id="user" value="<?php echo $_SESSION["login"]->user; ?>">
-    <input type="hidden" id="pass" value="<?php echo $_SESSION["login"]->pass; ?>">
+    <?php // The Streamer sends the user name through htmlentities(): do not encode it twice, js/main.js sends these values back. ?>
+    <input type="hidden" id="user" value="<?php echo htmlspecialchars((string) $_SESSION["login"]->user, ENT_QUOTES, 'UTF-8', false); ?>">
+    <input type="hidden" id="pass" value="<?php echo htmlspecialchars((string) $_SESSION["login"]->pass, ENT_QUOTES, 'UTF-8', false); ?>">
     <!-- js/main.js sends #user and #pass only to this site, never to the request's webSiteRootURL -->
     <input type="hidden" id="sessionStreamerURL" value="<?php echo htmlspecialchars(Login::getSessionStreamerURL(), ENT_QUOTES, 'UTF-8'); ?>">
     <div class="form-group">

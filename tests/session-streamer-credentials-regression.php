@@ -316,6 +316,18 @@ namespace {
             'The rendered URL is escaped for a quoted HTML attribute');
         expectSessionSite(strpos($form, 'id="sessionStreamerURL"') < strpos($form, 'view/jquery-file-upload/js/main.js'),
             'The site field is present before the upload script loads');
+        // The Streamer sends the user name through htmlentities(); the browser must read back the plain name.
+        foreach ([['alice', 'encoded-pass-a', 'alice'], [htmlentities('Renée & Co'), '_user_hash_1', 'Renée & Co'],
+            ['a"b<i>\'c', 'p"q<i>\'r', 'a"b<i>\'c']] as list($user, $pass, $expectedUser)) {
+            $_SESSION['login']->user = $user;
+            $_SESSION['login']->pass = $pass;
+            $form = renderView('view/jquery-file-upload/form.php');
+            foreach (['user' => $expectedUser, 'pass' => $pass] as $id => $expected) {
+                expectSessionSite(preg_match('/<input type="hidden" id="' . $id . '" value="([^"]*)">/', $form, $match)
+                    && strpos($match[1], '<') === false && html_entity_decode($match[1], ENT_QUOTES, 'UTF-8') === $expected,
+                    "The upload form keeps the complete $id value inside its attribute");
+            }
+        }
 
         // Local Encoder page: its launcher script and site come from the session (rendered last: it declares a function).
         setSessionSite($siteA, $siteB);

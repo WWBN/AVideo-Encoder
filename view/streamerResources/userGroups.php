@@ -16,7 +16,7 @@ if (empty($_SESSION['login']->userGroups) || !empty($global['hideUserGroups'])) 
 
                 function addNewUserGroup() {
                     clearTimeout(reloadIfIsNotEditingUserGroupTimeout);
-                    avideoModalIframe('<?php echo $streamerURL; ?>usersGroups');
+                    avideoModalIframe(webSiteRootURL + 'usersGroups');
                     reloadIfIsNotEditingUserGroupTimeout = setTimeout(function() {
                         reloadIfIsNotEditingUserGroup();
                     }, 500);
@@ -60,7 +60,7 @@ if (empty($_SESSION['login']->userGroups) || !empty($global['hideUserGroups'])) 
     function loadUserGroups() {
         modal.showPleaseWait();
         $.ajax({
-            url: '<?php echo $streamerURL; ?>objects/usersGroups.json.php',
+            url: webSiteRootURL + 'objects/usersGroups.json.php',
             success: function(response) {
                 $('#userGroupsList .row').empty();
                 for (var item in response.rows) {

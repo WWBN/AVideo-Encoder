@@ -99,7 +99,7 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                         if (Login::isLogged()) {
                         ?>
                             <!--
-                                    <li><a href="<?php echo $streamerURL; ?>"><span class="glyphicon glyphicon-film"></span> Stream Site</a></li>
+                                    <li><a href="<?php echo $safeStreamerURL; ?>"><span class="glyphicon glyphicon-film"></span> Stream Site</a></li>
                                 -->
                             <li><a href="logoff" class="buttonLogoff btn btn-default"><span class="glyphicon glyphicon-log-out"></span> <?php echo __('Logoff'); ?></a></li>
 
@@ -426,8 +426,8 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                                     <table id="gridStreamer" class="table table-condensed table-hover table-striped">
                                         <thead>
                                             <tr>
-                                                <th data-column-id="siteURL" data-width="40%"><?php echo __('URL'); ?></th>
-                                                <th data-column-id="user" data-width="30%"><?php echo __('User'); ?></th>
+                                                <th data-column-id="siteURL" data-formatter="text" data-width="40%"><?php echo __('URL'); ?></th>
+                                                <th data-column-id="user" data-formatter="text" data-width="30%"><?php echo __('User'); ?></th>
                                                 <th data-column-id="priority" data-formatter="priority" data-width="15%"><?php echo __('Priority'); ?></th>
                                                 <th data-column-id="isAdmin" data-formatter="admin" data-width="15%"><?php echo __('Admin'); ?></th>
                                                 <th data-column-id="commands" data-formatter="commands" data-sortable="false" data-width="100px"></th>
@@ -493,7 +493,7 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                                         .appendTo('#files')
                                         .attr('id', 'li' + i)
                                         .attr('path', response[i].path)
-                                        .append(response[i].name);
+                                        .append(escapeHTML(response[i].name));
                                 }
                             }
                         }
@@ -509,6 +509,14 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                         return '';
                     }
                     return $('<div/>').text(String(value)).html();
+                }
+
+                // Address for a link built from a stored value: only http/https; null leaves the link without href.
+                function httpLinkAddress(value, path) {
+                    if (!/^https?:\/\//i.test(value)) {
+                        return null;
+                    }
+                    return path ? value + (value.endsWith('/') ? '' : '/') + path : value;
                 }
 
                 function parseQueueReturnVars(value) {
@@ -865,21 +873,20 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
 
                     const itemsArray = {
                         id: queueItem.id,
-                        site: queueItem.streamer_site,
                         priority: queueItem.streamer_priority,
-                        title: escapeHTML(queueItem.title),
-                        name: escapeHTML(queueItem.name),
                         statusText: status.toUpperCase(),
                         statusLabelClass: 'label label-status ' + (queueStatusClasses[status] || 'label-default')
                     };
 
-                    const item = arrayToTemplate(itemsArray, createQueueTemplate);
+                    const item = $(arrayToTemplate(itemsArray, createQueueTemplate));
+                    // Keep site, title and format out of template replacements. updateQueueItemVisual fills the latter two.
+                    item.find('.queue-item-site').text(queueItem.streamer_site || '').attr('href', httpLinkAddress(queueItem.streamer_site));
 
                     $('#queueEmptyState').hide();
                     if (typeof queueItemAfter === 'undefined' || !$("#encodeProgress" + queueItemAfter.id).length) {
                         $("#encoding").append(item);
                     } else {
-                        $(item).insertAfter("#encodeProgress" + queueItemAfter.id);
+                        item.insertAfter("#encodeProgress" + queueItemAfter.id);
                     }
                     updateQueueItemVisual(queueItem);
                 }
@@ -912,7 +919,7 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                         });
                     });
 
-                    var streamerURL = "<?php echo $streamerURL; ?>";
+                    var streamerURL = webSiteRootURL;
                     <?php
                     /**
                      * If you are over https change the URL to https
@@ -1152,10 +1159,10 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                                 var titleNode = $('<strong class="log-title"/>').text(filename);
                                 if (filename.startsWith('original_v_')) {
                                     titleNode = $('<a class="log-title" target="_blank" rel="noopener"/>')
-                                        .attr('href', row.streamer + 'videos/' + encodeURIComponent(filename)).text(filename);
+                                        .attr('href', httpLinkAddress(row.streamer, 'videos/' + encodeURIComponent(filename))).text(filename);
                                 } else if (returnVars.videos_id) {
                                     titleNode = $('<a class="log-title" target="_blank" rel="noopener"/>')
-                                        .attr('href', row.streamer + 'video/' + encodeURIComponent(returnVars.videos_id)).text(filename);
+                                        .attr('href', httpLinkAddress(row.streamer, 'video/' + encodeURIComponent(returnVars.videos_id))).text(filename);
                                 }
                                 title.append(titleNode);
                                 var metadata = $('<div class="log-metadata text-muted"/>')
@@ -1316,7 +1323,7 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                         grid.find(".command-editFile").off("click.encoderTable").on("click.encoderTable", function(e) {
                             var row = $("#grid").DataTable().row($(this).closest("tr")).data();
                             var return_vars = parseQueueReturnVars(row.return_vars);
-                            avideoModalIframe('<?php echo $streamerURL; ?>view/managerVideosLight.php?avideoIframe=1&videos_id=' + return_vars.videos_id);
+                            avideoModalIframe(webSiteRootURL + 'view/managerVideosLight.php?avideoIframe=1&videos_id=' + encodeURIComponent(return_vars.videos_id));
                         });
                         $('[data-toggle="popover"]').popover();
                     });
@@ -1326,6 +1333,9 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                     var gridStreamer = encoderDataTable("#gridStreamer", {
                         url: "streamers.json?<?php echo getPHPSessionIDURL(); ?>",
                         formatters: {
+                            "text": function(column, row) {
+                                return escapeHTML(row[column.id]);
+                            },
                             "priority": function(column, row) {
                                 var tag = "<select class='priority form-control' rowId='" + row.id + "'>";
                                 for (i = 1; i <= 10; i++) {

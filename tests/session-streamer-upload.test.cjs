@@ -78,6 +78,22 @@ test('upload creates and opens the video on the site read at submit time', async
     assert.match(uploadURL, /^view\/jquery-file-upload\/server\/php\//);
 });
 
+test('the editor address keeps complete credentials and no HTML characters', () => {
+    const { fields, page } = loadUpload();
+    const opened = [];
+    page.avideoModalIframe = url => opened.push(url);
+    fields['#sessionStreamerURL'] = 'https://studio.invalid/';
+    fields['#user'] = 'Ren\u00e9e & "Co" <i>#1';
+    fields['#pass'] = 'a+b=c&d"';
+    page.editVideos(42);
+    // The Streamer's avideoModalIframe() writes this address into an iframe src attribute.
+    assert.doesNotMatch(opened[0], /["<>]/);
+    const params = new URL(opened[0]).searchParams;
+    assert.equal(params.get('user'), fields['#user']);
+    assert.equal(params.get('pass'), fields['#pass']);
+    assert.equal(params.get('playlists_id'), '7');
+});
+
 test('missing and empty site fields stop both editor actions', async () => {
     const { fields, requests, frames, page, waiting } = loadUpload();
     for (const site of [undefined, '']) {
