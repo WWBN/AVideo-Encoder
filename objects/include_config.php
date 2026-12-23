@@ -32,6 +32,7 @@ if (empty($global['tablesPrefix'])) {
 }
 
 // Allow private network URLs by default for encoder-to-streamer communication
+// SECURITY REVIEW (2026-11-28, GHSA-9332-hqxq-j35j): default kept on purpose, see getExternalHttpUrlForShell().
 if (!isset($global['allowPrivateNetworkURLs'])) {
     $global['allowPrivateNetworkURLs'] = true;
 }
@@ -50,7 +51,8 @@ if (!class_exists('mysqli')) {
     die($msg);
 }
 
-$global['mysqli'] = new mysqli($mysqlHost, $mysqlUser, $mysqlPass, $mysqlDatabase, (int)($mysqlPort ?? ini_get('mysqli.default_port')));
+require_once $global['systemRootPath'] . 'objects/mysqlConnection.php';
+$global['mysqli'] = _mysql_new_connection($mysqlHost, $mysqlUser, $mysqlPass, $mysqlDatabase, (int)($mysqlPort ?? ini_get('mysqli.default_port')));
 
 $now = new DateTime();
 $mins = $now->getOffset() / 60;

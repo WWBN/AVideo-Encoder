@@ -53,7 +53,9 @@ function replaceFFMPEG($cmd)
     if (preg_match('/-user_agent/', $cmd)) {
         return $cmd;
     }
-    return preg_replace('/^ffmpeg/i', get_ffmpeg(), $cmd);
+    // get_ffmpeg() adds the HTTP user agent again. Normalize after replacement too:
+    // the non-pcntl execution path calls this helper immediately before exec().
+    return removeUserAgentIfNotURL(preg_replace('/^ffmpeg/i', get_ffmpeg(), $cmd));
 }
 
 function removeUserAgentIfNotURL($cmd)
@@ -737,6 +739,7 @@ function getUpdatesFiles()
     return $updateFiles;
 }
 
+// SECURITY REVIEW (2026-11-28, GHSA-9332-hqxq-j35j): CGNAT/Azure/TEST-NET ranges not added; redirects bypass an initial-host check, see getExternalHttpUrlForShell().
 function ip_is_private($ip)
 {
     if (strpos((string) $ip, ':') !== false) {
@@ -789,12 +792,20 @@ function getExternalHttpUrlForShell($url, $context = 'remote URL')
         return false;
     }
 
+    // SECURITY REVIEW (2026-11-28, GHSA-9332-hqxq-j35j): the anonymous base64Url endpoints (getImage,
+    // getImageMP4, getSpiritsFromVideo) accept private/loopback/metadata URLs while this flag is
+    // on (the default). CONFIRMED but NOT fixed: the Streamer calls them server-to-server without credentials
+    // or job, with its own private hosts (live server m3u8, Docker/LAN video URLs), so a block breaks live and
+    // video thumbnails, and one Encoder cannot know each Streamer's hosts. Adding ranges to ip_is_private()
+    // alone does not close it: ffmpeg/yt-dlp follow redirects and HLS entries from a public URL. The impact is
+    // a reachability oracle and frames of internal HTTP media; ffmpeg does not decode plain-text responses.
+    // Closing it needs per-Streamer/job egress scoping (see isQueueDownloadLinkAllowed()).
     if (!empty($global['allowPrivateNetworkURLs'])) {
         return $url;
     }
 
     $parts = parse_url($url);
-    $host = isset($parts['host']) ? strtolower($parts['host']) : '';
+    $host = isset($parts['host']) ? strtolower(trim($parts['host'], '[]')) : '';
     if (empty($host) || preg_match('/^(localhost|.*\.local)$/i', $host)) {
         error_log("{$context}: local hostname rejected ({$host})");
         return false;
@@ -842,6 +853,214 @@ function getExternalHttpUrlForShell($url, $context = 'remote URL')
     }
 
     return $url;
+}
+
+/**
+ * Host and port of a URL for isQueueSourceURLAllowed(); 80 and 443 count as the same port, so an
+ * http -> https redirect of the same site keeps matching. Returns false without a host.
+ */
+function getQueueSourceURLOrigin($url)
+{
+    $parts = parse_url(trim((string) $url));
+    if (empty($parts['host'])) {
+        return false;
+    }
+    $port = isset($parts['port']) ? (int) $parts['port'] : (strtolower($parts['scheme'] ?? '') === 'https' ? 443 : 80);
+    return strtolower(trim($parts['host'], '[]')) . ':' . (in_array($port, [80, 443], true) ? 'web' : $port);
+}
+
+/**
+ * GHSA-96v7-pc9h-f4w7: may Encoder::downloadFile() fetch $url for a job of the Streamer at $streamerURL?
+ * The fetched body is saved in videos/, which is served publicly, so this is a full-read request.
+ * getExternalHttpUrlForShell() applies the configured network policy. allowPrivateNetworkURLs (on by
+ * default) exists so the Encoder can reach a Streamer on a private network: a private, loopback or
+ * unresolvable address is then accepted only on that Streamer's own host and port, where Video::queue()
+ * sends its originals from. Explicit trustedPrivateDomains exceptions in the existing helper still apply.
+ */
+function isQueueSourceURLAllowed($url, $streamerURL)
+{
+    global $global;
+    if (empty(getExternalHttpUrlForShell($url, 'queue source'))) {
+        return false;
+    }
+    if (empty($global['allowPrivateNetworkURLs'])) {
+        return true;
+    }
+    $allowPrivateNetworkURLs = $global['allowPrivateNetworkURLs'];
+    $global['allowPrivateNetworkURLs'] = false;
+    try {
+        $isPublic = !empty(getExternalHttpUrlForShell($url, 'queue source public check'));
+    } finally {
+        $global['allowPrivateNetworkURLs'] = $allowPrivateNetworkURLs;
+    }
+    if ($isPublic) {
+        return true;
+    }
+    $origin = getQueueSourceURLOrigin($url);
+    return $origin !== false && $origin === getQueueSourceURLOrigin($streamerURL);
+}
+
+/**
+ * GHSA-96v7-pc9h-f4w7: validates the fileURI of a new job posted to view/queue.php without a
+ * videoDownloadedLink, and returns the value to store, or false. Encoder::downloadFile() copies it into
+ * videos/ (served publicly), so:
+ * - an http(s) URL must pass isQueueSourceURLAllowed(). A URL of this Encoder is refused: downloadFile()
+ *   moves such a file out of videos/, and only view/upload.php creates those jobs, without this endpoint;
+ * - anything else is a Bulk Encode path: the user must be allowed to bulk encode, and the file must have
+ *   an extension of $global['allowed'] (as view/listFiles.json.php lists them) and be outside this
+ *   Encoder's videos/ directory, which holds configuration.php and other Streamers' job files.
+ */
+function getQueueSourceFileURI($fileURI, $streamerURL, $canBulkEncode)
+{
+    global $global;
+    $fileURI = trim((string) $fileURI);
+    if ($fileURI === '' || strpos($fileURI, "\0") !== false) {
+        return false;
+    }
+    if (preg_match('/^https?:\/\//i', $fileURI)) {
+        if (!empty($global['webSiteRootURL']) && strpos($fileURI, $global['webSiteRootURL']) !== false) {
+            error_log('queue source: this Encoder URL rejected');
+            return false;
+        }
+        return isQueueSourceURLAllowed($fileURI, $streamerURL) ? $fileURI : false;
+    }
+    if (!$canBulkEncode) {
+        error_log('queue source: local path rejected, the user cannot bulk encode');
+        return false;
+    }
+    $allowed = !empty($global['allowed']) ? array_map('strtolower', (array) $global['allowed']) : [];
+    $realPath = realpath($fileURI);
+    if ($realPath === false || !is_file($realPath) || !in_array(strtolower(pathinfo($fileURI, PATHINFO_EXTENSION)), $allowed, true)) {
+        error_log('queue source: local path rejected, not a readable media file');
+        return false;
+    }
+    $videosDir = realpath($global['systemRootPath'] . 'videos');
+    if ($videosDir !== false) {
+        $videosDir = rtrim($videosDir, '\\/') . DIRECTORY_SEPARATOR;
+        $insideVideos = DIRECTORY_SEPARATOR === '\\' ? stripos($realPath, $videosDir) === 0 : strpos($realPath, $videosDir) === 0;
+        if ($insideVideos) {
+            error_log('queue source: local path inside the Encoder videos directory rejected');
+            return false;
+        }
+    }
+    return $fileURI;
+}
+
+/**
+ * GHSA-96v7-pc9h-f4w7: a videoDownloadedLink must be a remote address. Encoder::downloadFile() gives it to
+ * FTPDownloader or yt-dlp, and getYoutubeDl() moves a local path.
+ */
+function isQueueDownloadLinkAllowed($link)
+{
+    if (!is_string($link)) {
+        return false;
+    }
+    $link = trim((string) $link);
+    return $link !== '' && strpos($link, "\0") === false && preg_match('/^(https?|ftps?):\/\/[^\/]/i', $link) === 1;
+}
+
+// Check the initial destination before metadata lookup and again when a worker picks up
+// the job. Extractor redirects and subrequests still need network-level egress controls.
+function isEncoderImportAllowed($link, $streamerURL)
+{
+    if (!isQueueDownloadLinkAllowed($link)) {
+        return false;
+    }
+    $parts = parse_url(trim($link));
+    if (empty($parts['host']) || str_contains($link, '\\') || preg_match('/[\x00-\x1f]/', $link)) {
+        return false;
+    }
+    // Keep credentials and signed query strings out of validation logs. Only the
+    // destination is needed here. FTP has no same-Streamer HTTP port exception.
+    $ftp = isFTPURL(trim($link));
+    $origin = ($ftp ? 'https' : strtolower($parts['scheme'])) . '://' . $parts['host'];
+    if (isset($parts['port'])) {
+        $origin .= ':' . $parts['port'];
+    }
+    if (!$ftp && preg_match('/\.(?:png|jpe?g|gif|webp|svg)$/i', rawurldecode($parts['path'] ?? ''))) {
+        return false;
+    }
+    return isQueueSourceURLAllowed($origin . '/', $ftp ? '' : $streamerURL);
+}
+
+/**
+ * Resolve Location headers against the response URL, including relative paths and query-only targets.
+ */
+function getRedirectLocations($url, $headers)
+{
+    $locations = [];
+    foreach ((array) $headers as $header) {
+        if (!is_string($header) || !preg_match('/^Location:\s*(.+)$/i', trim($header), $matches)) {
+            continue;
+        }
+        $location = trim($matches[1]);
+        $parts = parse_url($url);
+        if (strpos($location, '//') === 0) {
+            $location = ($parts['scheme'] ?? 'http') . ':' . $location;
+        }
+        if (!preg_match('/^[a-z][a-z0-9+.-]*:/i', $location) && preg_match('~^https?://[^/?#]+~i', $url, $authority)) {
+            $path = $parts['path'] ?? '/';
+            if ($location[0] === '?') {
+                $location = $authority[0] . $path . $location;
+            } elseif ($location[0] === '#') {
+                $location = $authority[0] . $path . (isset($parts['query']) ? '?' . $parts['query'] : '') . $location;
+            } else {
+                $location = $authority[0] . ($location[0] === '/' ? '' : substr($path, 0, strrpos($path, '/') + 1)) . $location;
+            }
+        }
+        $locations[] = $location;
+    }
+    return $locations;
+}
+
+/**
+ * GHSA-96v7-pc9h-f4w7: downloads a remote job source into $destinationFile (under videos/, served
+ * publicly) only when the URL and every redirect target pass isQueueSourceURLAllowed() for the job's
+ * Streamer. Preserve the default stream options, but follow redirects ourselves so a refused target
+ * is never contacted. Only the final response body is written to the destination.
+ */
+function downloadQueueSourceURL($url, $destinationFile, $streamerURL)
+{
+    $options = stream_context_get_options(stream_context_get_default());
+    $followRedirects = !isset($options['http']['follow_location']) || !empty($options['http']['follow_location']);
+    $maxRequests = max(1, (int) ($options['http']['max_redirects'] ?? 20));
+    $options['http']['follow_location'] = 0;
+    $context = stream_context_create($options);
+    for ($request = 0; $request < $maxRequests; ++$request) {
+        if (!isQueueSourceURLAllowed($url, $streamerURL)) {
+            error_log('downloadQueueSourceURL: source or redirect target refused');
+            return false;
+        }
+        $input = @fopen($url, 'rb', false, $context);
+        if ($input === false) {
+            return false;
+        }
+        $meta = stream_get_meta_data($input);
+        $headers = $meta['wrapper_data'] ?? [];
+        $status = 0;
+        foreach ($headers as $header) {
+            if (preg_match('~^HTTP/\S+\s+(\d{3})~i', $header, $matches)) {
+                $status = (int) $matches[1];
+            }
+        }
+        $locations = getRedirectLocations($url, $headers);
+        if ($followRedirects && in_array($status, [300, 301, 302, 303, 307, 308], true) && !empty($locations)) {
+            fclose($input);
+            $url = end($locations);
+            continue;
+        }
+        $output = @fopen($destinationFile, 'wb');
+        if ($output === false) {
+            fclose($input);
+            return false;
+        }
+        $copied = stream_copy_to_stream($input, $output);
+        fclose($input);
+        fclose($output);
+        return $copied !== false;
+    }
+    error_log('downloadQueueSourceURL: redirect limit reached');
+    return false;
 }
 
 /**
@@ -1419,6 +1638,57 @@ function getPHP()
         return $php;
     }
     return "php";
+}
+
+/**
+ * Cuts UTF-8 text to at most $maxBytes bytes without splitting a character.
+ * The queue runs on the CLI PHP from getPHP(), which can be another PHP version than the web
+ * server's and may lack mbstring; a missing mb_* function there killed every Encoder::run().
+ */
+function encoderCutUtf8($text, $maxBytes)
+{
+    $text = (string) $text;
+    $maxBytes = max(0, (int) $maxBytes);
+    if (strlen($text) <= $maxBytes) {
+        return $text;
+    }
+    if (function_exists('mb_strcut')) {
+        return mb_strcut($text, 0, $maxBytes, 'UTF-8');
+    }
+    $cut = substr($text, 0, $maxBytes);
+    $len = strlen($cut);
+    // Drop a trailing multibyte sequence that lost its last bytes.
+    for ($i = $len - 1; $i >= 0 && $i >= $len - 4; $i--) {
+        $byte = ord($cut[$i]);
+        if ($byte < 0x80) {
+            break;
+        }
+        if ($byte >= 0xC0) {
+            $need = $byte >= 0xF0 ? 4 : ($byte >= 0xE0 ? 3 : 2);
+            if ($len - $i < $need) {
+                $cut = substr($cut, 0, $i);
+            }
+            break;
+        }
+    }
+    return $cut;
+}
+
+/**
+ * First $maxChars characters of UTF-8 text, also without mbstring (see encoderCutUtf8()).
+ */
+function encoderSubstrUtf8($text, $maxChars)
+{
+    $text = (string) $text;
+    $maxChars = max(0, (int) $maxChars);
+    if (function_exists('mb_substr')) {
+        return mb_substr($text, 0, $maxChars, 'UTF-8');
+    }
+    if ($maxChars <= 65535 && preg_match('/^.{0,' . $maxChars . '}/su', $text, $matches)) {
+        return $matches[0];
+    }
+    // Invalid UTF-8: a byte cut is never longer than the requested character count.
+    return encoderCutUtf8($text, $maxChars);
 }
 
 //function __($msg) {

@@ -9,6 +9,7 @@ if (empty($global['systemRootPath'])) {
 }
 header('Access-Control-Allow-Origin: *');
 header('Content-Type: application/json');
+require_once __DIR__ . '/../objects/UploadMedia.php';
 $obj = new stdClass();
 $obj->error = true;
 
@@ -36,6 +37,10 @@ if (isset($_FILES['upl']) && $_FILES['upl']['error'] == 0) {
         $obj->msg = "This user can not upload files";
     } elseif (!($streamers_id = Login::getStreamerId())) {
         $obj->msg = "There is no streamer site";
+    } elseif (!UploadMedia::hasMediaStream($_FILES['upl']['tmp_name'])) {
+        error_log('Upload rejected: invalid media, streamers_id=' . intval($streamers_id));
+        http_response_code(415);
+        $obj->msg = 'Upload a valid audio or video file.';
     } else {
         // Store the file only after the permission checks above, so a refused upload leaves nothing in videos/
         $destinationFile = "{$global['systemRootPath']}videos/original_" . $filename;

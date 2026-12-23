@@ -71,21 +71,14 @@ if (($argv[1] ?? '') === '--child') {
         }
     }
 
-    function cleanString($text)
-    {
-        return $text;
-    }
-
-    function decideFormatOrder()
-    {
-        return [];
-    }
+    require_once dirname(__DIR__) . '/objects/functions.php';
 
     $global = [
         'systemRootPath' => $uploadTestScenario['root'],
         'webSiteRootURL' => 'https://encoder.example.test/',
         'allowed' => ['mp4', 'mp3'],
     ];
+    $_REQUEST['inputAutoMP4'] = 'true';
     $_FILES = ['upl' => ['name' => 'clip.mp4', 'tmp_name' => $uploadTestScenario['source'], 'error' => 0]];
     if ($uploadTestScenario['forceRename']) {
         // Same variable view/jquery-file-upload/server/php/fileuploadchunkdone.php sets for chunked uploads
@@ -108,17 +101,25 @@ function runUploadScenario(array $scenario)
     $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'encoder-upload-test-' . bin2hex(random_bytes(8));
     mkdir($dir . '/videos', 0777, true);
     $source = $dir . '/source.mp4';
-    file_put_contents($source, 'not a real video');
+    if (isset($scenario['invalid'])) {
+        file_put_contents($source, $scenario['invalid']);
+    } else {
+        // A real, silent PCM stream, independent of the extension or browser MIME.
+        file_put_contents($source, 'RIFF' . pack('V', 16036) . 'WAVEfmt ' .
+            pack('VvvVVvv', 16, 1, 1, 8000, 16000, 2, 16) . 'data' . pack('V', 16000) . str_repeat("\0", 16000));
+    }
 
     $scenario['root'] = $dir . '/';
     $scenario['source'] = $source;
     $command = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' --child ' . escapeshellarg(base64_encode(json_encode($scenario)));
     $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
     $output = stream_get_contents($pipes[1]);
-    stream_get_contents($pipes[2]);
+    $errors = stream_get_contents($pipes[2]);
     fclose($pipes[1]);
     fclose($pipes[2]);
-    proc_close($process);
+    if (proc_close($process) !== 0) {
+        throw new RuntimeException($errors);
+    }
 
     $stored = glob($dir . '/videos/original_*');
     $result = [
@@ -154,3 +155,11 @@ $allowed = runUploadScenario(['canUpload' => true, 'streamerId' => 3, 'forceRena
 expectUpload(($allowed['response']['error'] ?? true) === false, 'Allowed upload is queued');
 expectUpload(count($allowed['stored']) === 1 && !$allowed['sourceKept'], 'Allowed upload moves the file to videos/original_*');
 expectUpload(($allowed['response']['videos_id'] ?? 0) === 7, 'Allowed upload still returns the Streamer videos_id');
+
+foreach ([true, false] as $chunked) {
+    foreach (['not a real video', '<?php /* inert marker */', '<html>error</html>', 'RIFF' . str_repeat("\0", 100)] as $invalid) {
+        $bad = runUploadScenario(['canUpload' => true, 'streamerId' => 3, 'forceRename' => $chunked, 'invalid' => $invalid]);
+        expectUpload(($bad['response']['msg'] ?? '') === 'Upload a valid audio or video file.' && !$bad['stored']
+            && !isset($bad['response']['videos_id']), 'Invalid media refused before storage and Streamer bootstrap');
+    }
+}

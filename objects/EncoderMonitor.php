@@ -52,10 +52,13 @@ class EncoderMonitor
     const STATE_HEARTBEAT = 'heartbeat';
     const STATE_LAST_ERROR = 'last_error';
     const STATE_STREAMER_ISSUE = 'streamer_issue_';
+    const STATE_DISMISSED_STREAMER_ISSUE = 'streamer_issue_dismissed_';
+    const STATE_QUEUE_IDLE_SINCE = 'queue_idle_since';
 
     const ISSUE_UNREACHABLE = 'unreachable';
     const ISSUE_NO_ENDPOINT = 'no_endpoint';
     const ISSUE_REJECTED = 'rejected';
+    const ISSUE_EMAIL_FAILED = 'email_failed';
     const WORKER_STOPPED_MSG = 'Worker process stopped unexpectedly';
 
     public static function defaults()
@@ -77,6 +80,7 @@ class EncoderMonitor
             'diskMinFreePercent' => 5,
             'diskMinFreeGB' => 2,
             'queueStalledMinutes' => 30,
+            'queueIdleMinutes' => 10,          // and nothing processed for this long, despite the cron restarts
             'errorSpikeCount' => 5,            // errors within the last hour
             'systemAlertIntervalMinutes' => 360,
             'heartbeatStaleMinutes' => 10,
@@ -333,8 +337,12 @@ class EncoderMonitor
                 $checks[] = self::SYSTEM_DISK_LOW;
             }
         }
+        // A long wait alone is not a stall: jobs wait behind a long conversion, and the run right after
+        // a job finishes sees nothing processing for a moment. Only a queue that stayed idle across
+        // several cron restarts is stalled.
         if ($cfg['queueStalledMinutes'] > 0 && $stats['waiting'] > 0 && $stats['processing'] === 0
-            && $stats['oldestWaitingMinutes'] >= $cfg['queueStalledMinutes']) {
+            && $stats['oldestWaitingMinutes'] >= $cfg['queueStalledMinutes']
+            && intval(@$stats['idleMinutes']) >= $cfg['queueIdleMinutes']) {
             $checks[] = self::SYSTEM_QUEUE_STALLED;
         }
         if ($cfg['errorSpikeCount'] > 0 && $stats['errorsLastHour'] >= $cfg['errorSpikeCount']) {
@@ -426,6 +434,7 @@ class EncoderMonitor
         }
 
         self::deleteFinishedRows();
+        $stats['idleMinutes'] = self::trackQueueIdle($stats, $now);
 
         // 2. Keep the queue moving before any slow network call.
         if (!empty($cfg['kickQueue']) && $stats['waiting'] > 0 && Encoder::canEncodeNow()) {
@@ -508,6 +517,9 @@ class EncoderMonitor
         if (intval(@$response->http_code) === 404) {
             return self::ISSUE_NO_ENDPOINT;
         }
+        if (($response->response->msg ?? '') === 'Email was not sent') {
+            return self::ISSUE_EMAIL_FAILED;
+        }
         if (!self::isAlertAccepted($response)) {
             return self::ISSUE_REJECTED;
         }
@@ -533,12 +545,13 @@ class EncoderMonitor
      */
     public static function getStatusReport()
     {
-        $report = ['tablesMissing' => !self::tablesExist(), 'heartbeatAge' => -1, 'summary' => null, 'lastError' => null, 'streamerIssues' => []];
+        $report = ['tablesMissing' => !self::tablesExist(), 'heartbeatAge' => -1, 'summary' => null, 'lastError' => null, 'streamerIssues' => [], 'dismissedStreamerIssues' => []];
         if ($report['tablesMissing']) {
             return $report;
         }
         $res = self::query("SELECT name, value, TIMESTAMPDIFF(MINUTE, modified, NOW()) AS age FROM " . self::stateTable()
             . " WHERE name IN ('" . self::STATE_HEARTBEAT . "', '" . self::STATE_LAST_ERROR . "') OR name LIKE 'streamer\\_issue\\_%'");
+        $dismissed = [];
         while ($row = $res->fetch_assoc()) {
             $value = json_decode((string) $row['value'], true);
             $age = intval($row['age']);
@@ -547,15 +560,69 @@ class EncoderMonitor
                 $report['summary'] = is_array($value) && isset($value['summary']) ? $value['summary'] : null;
             } elseif ($row['name'] === self::STATE_LAST_ERROR) {
                 $report['lastError'] = ['message' => is_array($value) ? (string) @$value['message'] : '', 'age' => $age];
+            } elseif (strpos($row['name'], self::STATE_DISMISSED_STREAMER_ISSUE) === 0) {
+                $dismissed[intval(substr($row['name'], strlen(self::STATE_DISMISSED_STREAMER_ISSUE)))] = (string) $row['value'];
             } elseif ($age <= 1440 && is_array($value) && !empty($value['issue'])) {
+                $streamers_id = intval(substr($row['name'], strlen(self::STATE_STREAMER_ISSUE)));
                 $report['streamerIssues'][] = [
-                    'streamers_id' => intval(substr($row['name'], strlen(self::STATE_STREAMER_ISSUE))),
+                    'streamers_id' => $streamers_id,
                     'issue' => (string) $value['issue'],
                     'age' => $age,
+                    'version' => self::getStreamerIssueVersion($streamers_id, $row['value']),
                 ];
             }
         }
+        if (!empty($report['streamerIssues'])) {
+            $report['streamerIssues'] = self::filterRelevantStreamerIssues(
+                $report['streamerIssues'], self::getJobs(self::getConfig()), self::getAdminStreamerIds()
+            );
+            $visible = [];
+            foreach ($report['streamerIssues'] as $issue) {
+                if (($dismissed[$issue['streamers_id']] ?? '') === $issue['version']) {
+                    $report['dismissedStreamerIssues'][] = $issue;
+                } else {
+                    $visible[] = $issue;
+                }
+            }
+            $report['streamerIssues'] = $visible;
+        }
         return $report;
+    }
+
+    public static function getStreamerIssueVersion($streamers_id, $value)
+    {
+        return hash('sha256', intval($streamers_id) . ':' . $value);
+    }
+
+    /** Acknowledge exactly the displayed occurrence, keeping diagnostics and retry state. */
+    public static function dismissStreamerIssue($streamers_id, $version)
+    {
+        $streamers_id = intval($streamers_id);
+        if ($streamers_id < 1 || !is_string($version) || !preg_match('/^[a-f0-9]{64}$/D', $version)) {
+            return false;
+        }
+        $current = self::getState(self::STATE_STREAMER_ISSUE . $streamers_id);
+        $issue = json_decode((string) $current, true);
+        if (empty($issue['issue']) || !hash_equals(self::getStreamerIssueVersion($streamers_id, $current), $version)) {
+            return false;
+        }
+        // If a new failure arrives during this write, its different version stays visible.
+        return self::setState(self::STATE_DISMISSED_STREAMER_ISSUE . $streamers_id, $version);
+    }
+
+    /** Keep system delivery failures and owner failures for jobs that still need alerts. */
+    public static function filterRelevantStreamerIssues(array $issues, array $jobs, array $adminIds)
+    {
+        $relevant = array_fill_keys(array_map('intval', $adminIds), true);
+        foreach ($jobs as $job) {
+            $vars = json_decode((string) ($job['return_vars'] ?? ''));
+            if (($vars->recovery->code ?? '') !== 'destination_deleted') {
+                $relevant[(int) $job['streamers_id']] = true;
+            }
+        }
+        return array_values(array_filter($issues, function ($issue) use ($relevant) {
+            return isset($relevant[(int) $issue['streamers_id']]);
+        }));
     }
 
     /**
@@ -609,6 +676,11 @@ class EncoderMonitor
                 }
                 return $aError ? $a['minutes'] - $b['minutes'] : $b['minutes'] - $a['minutes'];
             });
+            // Read only: the cron owns this state.
+            $idleSince = self::getState(self::STATE_QUEUE_IDLE_SINCE);
+            if (!empty($idleSince) && $stats['waiting'] > 0 && $stats['processing'] === 0) {
+                $stats['idleMinutes'] = self::minutesBetween($idleSince, self::getDatabaseNow());
+            }
         }
         $checks = self::decideSystemChecks($stats, $cfg);
         $age = $report['heartbeatAge'];
@@ -698,6 +770,24 @@ class EncoderMonitor
         $paused[$streamers_id] = true;
     }
 
+    /**
+     * Minutes the queue has had waiting jobs and nothing processing, counted from the first run
+     * that saw it; 0 (and the state cleared) as soon as something processes or nothing waits.
+     */
+    private static function trackQueueIdle(array $stats, $now)
+    {
+        if ($stats['waiting'] === 0 || $stats['processing'] > 0) {
+            self::deleteState(self::STATE_QUEUE_IDLE_SINCE);
+            return 0;
+        }
+        $since = self::getState(self::STATE_QUEUE_IDLE_SINCE);
+        if (empty($since)) {
+            self::setState(self::STATE_QUEUE_IDLE_SINCE, $now);
+            return 0;
+        }
+        return self::minutesBetween($since, $now);
+    }
+
     private static function isDue($stateName, $now, $minutes)
     {
         $last = self::getState($stateName);
@@ -747,8 +837,13 @@ class EncoderMonitor
             $row['last_result'] = 'deferred: job changed before delivery';
             return $row;
         }
-        $returnVars = json_decode((string) $job['return_vars']);
+        $returnVars = json_decode((string) $encoder->getReturn_vars());
         $row['last_attempt_at'] = $now;
+        if (($returnVars->recovery->code ?? '') === 'destination_deleted') {
+            // The destination and its owner association no longer exist. Do not keep
+            // retrying the old account to deliver an alert for this deleted video.
+            return self::markAlertHandled($row, $decision['alert'], $now, 'skipped: destination video was deleted');
+        }
         if (!is_object($returnVars) || empty($returnVars->videos_id)) {
             // The Streamer has no video for this job yet, so there is no owner to notify.
             return self::markAlertHandled($row, $decision['alert'], $now, 'skipped: no videos_id');
@@ -1056,7 +1151,7 @@ class EncoderMonitor
         if (empty($issue)) {
             return self::deleteState($name);
         }
-        return self::setState($name, json_encode(['issue' => $issue]));
+        return self::setState($name, json_encode(['issue' => $issue, 'event_id' => bin2hex(random_bytes(16))]));
     }
 
     private static function setState($name, $value)

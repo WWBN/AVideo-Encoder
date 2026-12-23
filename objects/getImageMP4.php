@@ -24,6 +24,7 @@ if ($url === false) {
     error_log('getImageMP4: invalid base64Url rejected');
     die();
 }
+// SECURITY REVIEW (2026-11-28, GHSA-9332-hqxq-j35j): private/metadata URLs are accepted here by default; see getExternalHttpUrlForShell().
 $url = getExternalHttpUrlForShell($url, 'getImageMP4');
 if ($url === false) {
     die();

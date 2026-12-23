@@ -23,7 +23,13 @@ convertDates();
 $_FILES['upl'] = array();
 $_FILES['upl']['error'] = 0;
 
-$_FILES['upl']['name'] = str_replace("/", "", $_POST['file']);
+$name = $_POST['file'] ?? '';
+if (!is_string($name) || $name === '' || $name[0] === '.' || preg_match('~[/\\\\\x00-\x1f]~', $name)) {
+    http_response_code(400);
+    header('Content-Type: application/json');
+    die(json_encode(['error' => true, 'msg' => 'Invalid upload name.']));
+}
+$_FILES['upl']['name'] = $name;
 $_FILES['upl']['tmp_name'] = $global['systemRootPath'] . "videos/chunk/" . Login::getStreamerId() . "/" . $_FILES['upl']['name'];
 
 $forceRename = true;

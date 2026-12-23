@@ -16,6 +16,11 @@ require_once '../../../../objects/Login.php';
 if (!Login::isLogged()) {
     die("Not login");
 }
+if (!Login::canUpload() || !Login::getStreamerId()) {
+    http_response_code(403);
+    header('Content-Type: application/json');
+    die(json_encode(['error' => true, 'msg' => 'Upload permission required.']));
+}
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 if (!empty($_FILES) && !empty($_FILES['files'])) {

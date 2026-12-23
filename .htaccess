@@ -8,6 +8,10 @@ Options -Indexes
     RedirectMatch 404 /\.git
     # Deny access to log files
     RewriteRule ^.*\.log$ - [F,L,NC]
+    # Uploaded data and local configuration under videos/ are never web scripts.
+    RewriteRule ^videos/.*\.(?:php[0-9]*|phtml|phar|phps)(?:/|$) - [F,L,NC]
+    # Unfinished uploads are served only through the authenticated upload handler.
+    RewriteRule ^videos/chunk(?:/|$) - [F,L,NC]
     RewriteRule    ^(.*)enc_watermarked.key$ view/watermarked.key.php?path=$1    [QSA]
 
     #RedirectMatch 403 ^/folder/.+\.(png|gif|js)$
