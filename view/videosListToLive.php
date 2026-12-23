@@ -84,7 +84,8 @@ if (!empty($_REQUEST['webSiteRootURL']) && !empty($_REQUEST['user']) && !empty($
     error_log("videosListToLive: Login::run");
     Login::run($_REQUEST['user'], $_REQUEST['pass'], $_REQUEST['webSiteRootURL'], true);
 }
-if (!Login::isLogged()) {
+// The session may have been created for another site, so it must match the requested one
+if (!Login::isLogged() || !Login::isSessionFromSite($requestedStreamerURL)) {
     $obj->msg = "Could not login";
     die(json_encode($obj));
 }

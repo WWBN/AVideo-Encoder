@@ -276,6 +276,33 @@ if (!class_exists('Login')) {
             return Streamer::getStreamerURL();;
         }
 
+        /**
+         * Host, explicit port and path of a site address, or an empty string when it is not one.
+         * http and https are the same site.
+         */
+        private static function getSiteIdentity($siteURL) {
+            if (!is_string($siteURL)) {
+                return '';
+            }
+            $parts = parse_url(trim($siteURL));
+            if (empty($parts['host']) || empty($parts['scheme']) || !in_array(strtolower($parts['scheme']), array('http', 'https'), true)
+                || isset($parts['query']) || isset($parts['fragment'])) {
+                return '';
+            }
+            $defaultPort = strtolower($parts['scheme']) === 'https' ? 443 : 80;
+            $port = isset($parts['port']) && $parts['port'] !== $defaultPort ? ':' . $parts['port'] : '';
+            return strtolower($parts['host']) . $port . addLastSlash(rtrim($parts['path'] ?? '', '/'));
+        }
+
+        /**
+         * Whether the session login was made on this site. It reads the session because
+         * getStreamerURL() returns the webSiteRootURL of the request when there is one.
+         */
+        static function isSessionFromSite($siteURL) {
+            $requestedSite = self::getSiteIdentity($siteURL);
+            return $requestedSite !== '' && $requestedSite === self::getSiteIdentity($_SESSION['login']->streamer ?? '');
+        }
+
         static function getStreamerUser() {
             if (!static::isLogged()) {
                 return false;
