@@ -1,30 +1,129 @@
-name: Dependabot Auto-merge
-
+name: Dependabot auto-merge
 on:
-  pull_request:
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review]
+  workflow_run:
+    workflows: [Encoder regression tests, Validate/Lint, Dependency Review, CodeQL, Docker Image CI]
+    types: [completed]
+  workflow_dispatch:
+  schedule:
+    - cron: '47 * * * *'
 
 permissions:
   contents: write
   pull-requests: write
+  checks: read
+  statuses: read
+
+concurrency:
+  group: dependabot-auto-merge
+  cancel-in-progress: false
 
 jobs:
   dependabot:
     runs-on: ubuntu-latest
-    # The PR author, not the actor: a maintainer re-running this job must not skip it.
-    if: github.event.pull_request.user.login == 'dependabot[bot]'
-
+    if: >-
+      github.repository == 'WWBN/AVideo-Encoder' &&
+      (github.event_name != 'pull_request_target' ||
+       github.event.pull_request.user.login == 'dependabot[bot]')
     steps:
-      - name: Fetch Dependabot metadata
-        id: metadata
-        uses: dependabot/fetch-metadata@v3
+      # Never check out or execute PR code in this write-enabled workflow.
+      - name: Merge Dependabot PRs after successful checks
+        uses: actions/github-script@v9
         with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          # GITHUB_TOKEN cannot merge changes to .github/workflows. See
+          # .github/DEPENDABOT_AUTOMERGE.md for the dedicated token permissions.
+          github-token: ${{ secrets.DEPENDABOT_AUTOMERGE_TOKEN || secrets.GITHUB_TOKEN }}
+          script: |
+            const {owner, repo} = context.repo;
+            const pulls = await github.paginate(github.rest.pulls.list, {
+              owner,
+              repo,
+              state: 'open',
+              per_page: 100
+            });
 
-      # Majors can break the Encoder UI or tooling, so they wait for a review. --auto merges once
-      # the branch's required checks pass; it needs "Allow auto-merge" enabled in the repository.
-      - name: Auto-merge patch and minor updates
-        if: steps.metadata.outputs.update-type != 'version-update:semver-major'
-        run: gh pr merge --auto --merge "$PR_URL"
-        env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+            const isEligible = (pr) => pr.user?.login === 'dependabot[bot]' &&
+              !pr.draft && pr.state === 'open' && pr.base.ref === 'master' &&
+              pr.head.repo?.full_name === `${owner}/${repo}`;
+            const dependabotPRs = pulls.filter(isEligible);
+            core.info(`Found ${dependabotPRs.length} open Dependabot PR(s).`);
+
+            // Require the repository's CI even though master is not protected. Every other check\n            // (CodeQL included) must also finish without failing. All update types are merged.
+            const requiredChecks = [
+              'PHP 8.2 Tests', 'PHP 8.3 Tests',
+              'PHP 8.2 on ubuntu-latest',
+              'PHP 8.3 on ubuntu-latest', 'dependency-review',
+              'build'
+            ];
+            const automationChecks = new Set(['dependabot', 'dependabot-backfill']);
+            const workflowPermissionBlocked = [];
+            let failed = false;
+            for (const candidate of dependabotPRs) {
+              try {
+                const {data: pr} = await github.rest.pulls.get({
+                  owner, repo, pull_number: candidate.number
+                });
+                if (!isEligible(pr) || pr.mergeable !== true) {
+                  core.info(`#${candidate.number}: not mergeable yet; will retry.`);
+                  continue;
+                }
+                const checks = await github.paginate(github.rest.checks.listForRef, {
+                  owner, repo, ref: pr.head.sha, filter: 'latest', per_page: 100
+                });
+                const relevantChecks = checks.filter((check) =>
+                  !(check.app?.slug === 'github-actions' && automationChecks.has(check.name))
+                );
+                const missing = requiredChecks.filter((name) => !relevantChecks.some((check) =>
+                  check.name === name &&
+                  check.app?.slug === (name === 'CodeQL' ? 'github-advanced-security' : 'github-actions') &&
+                  check.status === 'completed' && check.conclusion === 'success'
+                ));
+                const pendingOrFailed = relevantChecks.filter((check) =>
+                  check.status !== 'completed' ||
+                  !['success', 'neutral', 'skipped'].includes(check.conclusion)
+                );
+                const {data: status} = await github.rest.repos.getCombinedStatusForRef({
+                  owner, repo, ref: pr.head.sha, per_page: 100
+                });
+                if (missing.length || pendingOrFailed.length ||
+                    (status.total_count > 0 && status.state !== 'success')) {
+                  core.info(`#${pr.number}: waiting for successful checks. ` +
+                    `Required: ${missing.join(', ')}; other checks: ` +
+                    `${pendingOrFailed.map((check) => check.name).join(', ')}; ` +
+                    `commit status: ${status.state}.`);
+                  continue;
+                }
+                // REST merge also works without branch protection. The SHA prevents
+                // merging an untested Dependabot update pushed during this run.
+                const {data: result} = await github.rest.pulls.merge({
+                  owner, repo, pull_number: pr.number,
+                  sha: pr.head.sha, merge_method: 'merge'
+                });
+                if (!result.merged) {
+                  throw new Error(result.message || 'GitHub did not merge the PR');
+                }
+                core.info(`Merged #${pr.number}: ${result.sha}`);
+              } catch (error) {
+                if (error.status === 403 &&
+                    error.message.includes('refusing to allow a GitHub App to create or update workflow') &&
+                    error.message.includes('without `workflows` permission')) {
+                  workflowPermissionBlocked.push(candidate.number);
+                  failed = true;
+                  core.error(`#${candidate.number}: configure the DEPENDABOT_AUTOMERGE_TOKEN Actions secret with Workflows write permission. GITHUB_TOKEN cannot merge workflow changes. ${error.message}`);
+                } else if ([405, 409].includes(error.status)) {
+                  core.warning(`#${candidate.number}: merge blocked or head changed; will retry. ${error.message}`);
+                } else {
+                  failed = true;
+                  core.error(`#${candidate.number}: ${error.message}`);
+                }
+              }
+            }
+            if (workflowPermissionBlocked.length) {
+              await core.summary
+                .addHeading('Dependabot auto-merge needs workflow permission')
+                .addRaw('Configure the DEPENDABOT_AUTOMERGE_TOKEN Actions secret, scoped to this repository, with Contents and Workflows write access and Pull requests, Checks and Commit statuses read access. See .github/DEPENDABOT_AUTOMERGE.md. Then rerun this workflow using workflow_dispatch on master.\n\n')
+                .addList(workflowPermissionBlocked.map((number) => `https://github.com/${owner}/${repo}/pull/${number}`))
+                .write();
+            }
+            if (failed) core.setFailed('Could not process every Dependabot PR. See errors above.');
