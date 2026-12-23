@@ -19,10 +19,10 @@ class HLSProcessor
     {
         global $global;
 
-        $advancedCustom = getAdvancedCustomizedObjectData();
+        $advancedCustom = getAdvancedCustomizedObjectData($encoder ? $encoder->getStreamers_id() : false);
         $encoder_queue_id = !empty($encoder) ? $encoder->getId() : 0;
         //_error_log('createMP3AndPM4IfNeed '.json_encode($advancedCustom));
-        if ($advancedCustom->autoConvertToMp4) {
+        if (!empty($advancedCustom->autoConvertToMp4)) {
             self::setStage($encoder, "Auto-converting to MP4...");
             try {
                 // Passing the queue id routes ffmpeg's own progress lines into the same
@@ -32,7 +32,7 @@ class HLSProcessor
                 _error_log("Error creating MP4: " . $e->getMessage());
             }
         }
-        if ($advancedCustom->autoConvertVideosToMP3) {
+        if (!empty($advancedCustom->autoConvertVideosToMP3)) {
             // Usage example
             self::setStage($encoder, "Auto-converting to MP3...");
             try {

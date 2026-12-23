@@ -443,7 +443,7 @@ class Encoder extends ObjectYPT
         if (($formatId == 29 || $formatId == 30) && empty($global['disableHLSAudioMultitrack'])) {
             // HLSProcessor pipeline adds: analyze source + start encode, plus optional steps.
             $total += 2;
-            $advancedCustom = getAdvancedCustomizedObjectData();
+            $advancedCustom = getAdvancedCustomizedObjectData($encoder->getStreamers_id());
             if (!empty($advancedCustom->autoConvertToMp4)) {
                 $total++;
             }
@@ -3327,8 +3327,8 @@ class Encoder extends ObjectYPT
         if (!empty($encoder)) {
             // if is the spectrum (mp3 to hls) only send the mp4 if it is set to convert to mp4
             if ($encoder->getFormats_id() == 33 && isset($postFields['format']) && $postFields['format'] == 'mp4') {
-                $advancedCustom = getAdvancedCustomizedObjectData();
-                if (!$advancedCustom->autoConvertToMp4) {
+                $advancedCustom = getAdvancedCustomizedObjectData($encoder->getStreamers_id());
+                if (empty($advancedCustom->autoConvertToMp4)) {
                     _error_log("sendToStreamer it is the spectrum (mp3 to hls) and autoConvertToMp4 is false, returning empty object");
                     $obj = new stdClass();
                     $obj->error = false;

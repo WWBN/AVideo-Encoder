@@ -388,7 +388,13 @@ if (!class_exists('Format')) {
                 return;
             }
 
-            $advancedCustom = getAdvancedCustomizedObjectData();
+            try {
+                $encoder = new Encoder($encoder_queue_id);
+            } catch (mysqli_sql_exception $e) {
+                _error_log("autoCreateMP3IfNeeded: Could not load queue item $encoder_queue_id, skipping optional MP3");
+                return;
+            }
+            $advancedCustom = getAdvancedCustomizedObjectData($encoder->getStreamers_id());
             if (empty($advancedCustom->autoConvertVideosToMP3)) {
                 return;
             }
@@ -820,10 +826,9 @@ if (!class_exists('Format')) {
         {
             $height = self::getResolution($pathFileName);
             //$audioTracks = self::getAudioTracks($pathFileName);
-            $advancedCustom = getAdvancedCustomizedObjectData();
-
             $encoder = new Encoder($encoder_queue_id);
             $streamersId = $encoder->getStreamers_id();
+            $advancedCustom = getAdvancedCustomizedObjectData($streamersId);
 
             $encoderConfig = self::loadEncoderConfiguration($streamersId);
             $resolutions = $encoderConfig['resolutions'];
@@ -878,7 +883,7 @@ if (!class_exists('Format')) {
                 $i++;
             }
 
-            if (($advancedCustom->saveOriginalVideoResolution && $lastHeight < $height) || empty($countResolutions)) {
+            if ((!empty($advancedCustom->saveOriginalVideoResolution) && $lastHeight < $height) || empty($countResolutions)) {
                 // the site only accepts a fixed enum of resolution values (240/360/480/540/720/
                 // 1080/1440/2160) - an arbitrary raw height (e.g. 352) is rejected with
                 // "This resolution is not possible", so always tag/send a value from that enum.
@@ -1108,7 +1113,7 @@ if (!class_exists('Format')) {
             } elseif ($format_id == 31) { // it is MP4
                 _error_log("AVideo-Encoder Format::exec line=" . __LINE__);
 
-                $advancedCustom = getAdvancedCustomizedObjectData();
+                $advancedCustom = getAdvancedCustomizedObjectData($encoder->getStreamers_id());
                 _error_log("AVideo-Encoder Format::exec line=" . __LINE__);
                 if (!empty($advancedCustom->singleResolution->value)) {
                     _error_log("AVideo-Encoder Format::exec MP4Processor::createMP4MaxResolutionFromQueueId($pathFileName, $encoder_queue_id, {$advancedCustom->singleResolution->value})");

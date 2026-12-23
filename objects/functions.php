@@ -1711,13 +1711,36 @@ function __($msg, $allowHTML = false)
     }
 }
 
-function getAdvancedCustomizedObjectData()
+function getAdvancedCustomizedObjectData($streamersId = false)
 {
-    global $advancedCustom;
+    // A worker may process several sites while the browser stays logged in to just one.
+    // Only false means the browser: a deleted job has a null streamers_id.
+    if ($streamersId === false) {
+        global $advancedCustom;
+    } else {
+        static $jobSettings = [];
+        try {
+            $streamer = new Streamer((int) $streamersId);
+        } catch (mysqli_sql_exception $e) {
+            _error_log('Could not load settings for streamers_id=' . (int) $streamersId);
+            return null;
+        }
+        if (!$streamer->getId() || !$streamer->getSiteURL()) {
+            return null;
+        }
+        $site = addLastSlash($streamer->getSiteURL());
+        $advancedCustom = &$jobSettings[$site];
+    }
     if (empty($advancedCustom)) {
-        $json_file = url_get_contents(Login::getStreamerURL() . "plugin/CustomizeAdvanced/advancedCustom.json.php");
+        $site = $site ?? Login::getStreamerURL();
+        $json_file = url_get_contents($site . "plugin/CustomizeAdvanced/advancedCustom.json.php");
         // convert the string to a json object
         $advancedCustom = json_decode($json_file);
+        // Leave the job cache empty so the next lookup can retry after a temporary error.
+        if ($streamersId !== false && (!is_object($advancedCustom) || !empty($advancedCustom->error))) {
+            $advancedCustom = null;
+            return null;
+        }
         fixAdvancedCustom($advancedCustom);
     }
     return $advancedCustom;

@@ -22,6 +22,9 @@ if (!class_exists('Login')) {
             return $url;
         }
 
+        // Successful job logins made by this process, per streamers_id
+        private static $jobLogins = array();
+
         static function run(
             $user,
             #[\SensitiveParameter]
@@ -29,12 +32,37 @@ if (!class_exists('Login')) {
             $aVideoURL,
             $encodedPass = false
         ) {
+            // Only for a login request: a worker keeps its own limits while it encodes
+            ini_set('memory_limit', '50M');
+            ini_set('max_execution_time', 10);
+            $object = self::requestLogin($user, $pass, $aVideoURL, $encodedPass);
+            if ($object === false) {
+                return false;
+            }
+            _session_start();
+            $object->PHPSESSID = session_id(); // to allow cross domain logins
+            $_SESSION['login'] = $object;
+            error_log("Login:: done session_id = " . session_id() . " session_login ");
+        }
+
+        /**
+         * Log in on the site without changing the session. Only user logins set cookies.
+         * @return object|false false on failed verification or a refused job login
+         */
+        private static function requestLogin(
+            $user,
+            #[\SensitiveParameter]
+            $pass,
+            $aVideoURL,
+            $encodedPass,
+            ?Streamer $jobStreamer = null
+        ) {
             global $_runLogin, $global;
+            $isUserLogin = $jobStreamer === null;
             $aVideoURL = self::modifyUrl($aVideoURL);
 
             if (empty(getExternalHttpUrlForShell($aVideoURL, 'Login::run'))) {
                 error_log("Login::run blocked by URL safety validation. URL=({$aVideoURL}) allowPrivateNetworkURLs=" . (!empty($global['allowPrivateNetworkURLs']) ? 'true' : 'false'));
-                _session_start();
                 $object = new stdClass();
                 $object->streamer = false;
                 $object->streamers_id = 0;
@@ -47,10 +75,8 @@ if (!class_exists('Login')) {
                 $object->theme = '';
                 $object->categories = array();
                 $object->userGroups = array();
-                $object->PHPSESSID = session_id();
                 $object->error = 'blocked_by_url_safety_validation';
-                $_SESSION['login'] = $object;
-                return;
+                return $object;
             }
 
             $index = "$user, $pass, $aVideoURL";
@@ -61,8 +87,6 @@ if (!class_exists('Login')) {
                 // Decode HTML entities in username (e.g. &oacute; -> ó) to handle
                 // special characters sent from remote AVideo sites
                 $user = html_entity_decode($user, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                ini_set('memory_limit', '50M');
-                ini_set('max_execution_time', 10);
                 error_log("Login::run ($user, ***, $aVideoURL, $encodedPass)");
                 global $global;
                 $agent = getSelfUserAgent();
@@ -127,7 +151,10 @@ if (!class_exists('Login')) {
                 } else {
                     $result = remove_utf8_bom($result);
                     $object = json_decode($result);
-                    if (!empty($object)) {
+                    if (!$isUserLogin && empty($object->isLogged)) {
+                        return false;
+                    }
+                    if (is_object($object)) {
                         error_log("Login::run got an object");
                         if(!empty($object->streamer)){
                             $object->streamerDetails = $object->streamer;
@@ -137,10 +164,15 @@ if (!class_exists('Login')) {
                         $object->streamer = $aVideoURL;
                         $object->streamers_id = 0;
                         if (!empty($object->canUpload) || !empty($object->isAdmin)) {
-                            $object->streamers_id = Streamer::createIfNotExists($user, $pass, $aVideoURL, $encodedPass);
+                            if ($isUserLogin) {
+                                $object->streamers_id = Streamer::createIfNotExists($user, $pass, $aVideoURL, $encodedPass);
+                            } elseif (Streamer::isURLAllowed($aVideoURL)) {
+                                // A forced URL changes the destination, not the row that owns the job.
+                                $object->streamers_id = $jobStreamer->getId();
+                            }
                         }
                         if ($object->streamers_id) {
-                            $s = new Streamer($object->streamers_id);
+                            $s = $jobStreamer ?? new Streamer($object->streamers_id);
                             $resultV = $s->verify();
                             if (!empty($resultV) && !$resultV->verified) {
                                 $verificationMessage = '';
@@ -156,16 +188,27 @@ if (!class_exists('Login')) {
                                 error_log("Verification unavailable; allowing login for {$aVideoURL}: {$verificationMessage}");
                             }
 
+                            if (!$isUserLogin) {
+                                // Reload after both network calls: save() writes the entire row.
+                                $s = new Streamer($object->streamers_id);
+                                if (!$s->getId() || $s->getUser() !== $jobStreamer->getUser()
+                                    || $s->getSiteURL() !== $jobStreamer->getSiteURL()) {
+                                    return false;
+                                }
+                            }
                             $object->isStreamerAdmin = $object->isAdmin;
                             $object->isAdmin = $s->getIsAdmin();
                             if (!$encodedPass || $encodedPass === 'false') {
                                 $pass = encryptPassword($pass, $aVideoURL);
                             }
-                            // update pass
-                            $s->setPass($object->pass);
-                            $s->save();
+                            // Only renew the credential the job used. Another request may have renewed it already.
+                            if (is_string($object->pass ?? null) && $object->pass !== ''
+                                && ($isUserLogin || $s->getPass() === $jobStreamer->getPass())) {
+                                $s->setPass($object->pass);
+                                $s->save();
+                            }
                             // Only set cookies for browser requests; CLI workers do not need headers.
-                            if (!isCommandLineInterface() && !headers_sent()) {
+                            if ($isUserLogin && !isCommandLineInterface() && !headers_sent()) {
                                 $cookieLife = time() + 3600 * 24 * 2; // 2 day
                                 setcookie("encoder_user", $user, $cookieLife, "/");
                                 setcookie("encoder_pass", $pass, $cookieLife, "/");
@@ -191,10 +234,7 @@ if (!class_exists('Login')) {
             } else {
                 $object = $_runLogin[$index];
             }
-            _session_start();
-            $object->PHPSESSID = session_id(); // to allow cross domain logins
-            $_SESSION['login'] = $object;
-            error_log("Login:: done session_id = " . session_id() . " session_login ");
+            return $object;
         }
 
         static function logoff() {
@@ -346,56 +386,51 @@ if (!class_exists('Login')) {
         }
 
         /**
-         * Get allowed resolutions for the logged user from login session
+         * Get the resolutions allowed for a streamers row (the owner of a job). The session can
+         * belong to another Streamer, so it is used only when it is a login of that same row;
+         * otherwise the row logs in with its own credentials, once per process.
          * @return array|null Array of allowed resolutions or null if not set
          */
         static function getAllowedResolutions($streamersId) {
-            _error_log("Login::getAllowedResolutions - isLogged: " . json_encode(static::isLogged()));
+            $streamersId = intval($streamersId);
             $sessionLogin = $_SESSION['login'] ?? null;
-            if (is_object($sessionLogin)) {
-                $sessionSummary = array(
-                    'isLogged' => !empty($sessionLogin->isLogged),
-                    'streamers_id' => isset($sessionLogin->streamers_id) ? intval($sessionLogin->streamers_id) : 0,
-                    'hasAllowedResolutions' => isset($sessionLogin->allowedResolutions),
-                    'allowedResolutionsCount' => (isset($sessionLogin->allowedResolutions) && is_array($sessionLogin->allowedResolutions)) ? count($sessionLogin->allowedResolutions) : 0,
-                    'canUpload' => !empty($sessionLogin->canUpload),
-                    'isAdmin' => !empty($sessionLogin->isAdmin)
-                );
-            } else {
-                $sessionSummary = 'no session';
-            }
-            _error_log("Login::getAllowedResolutions - Session login summary: " . json_encode($sessionSummary));
-
-            // First, check if we have a logged user with valid allowedResolutions
-            if (static::isLogged() && !empty($_SESSION['login']->allowedResolutions) && is_array($_SESSION['login']->allowedResolutions)) {
-                _error_log("Login::getAllowedResolutions - Found allowedResolutions: " . json_encode($_SESSION['login']->allowedResolutions));
-                return $_SESSION['login']->allowedResolutions;
+            if ($streamersId && !empty($sessionLogin->isLogged) && intval($sessionLogin->streamers_id ?? 0) === $streamersId
+                && !empty($sessionLogin->allowedResolutions) && is_array($sessionLogin->allowedResolutions)) {
+                _error_log("Login::getAllowedResolutions - streamers_id=$streamersId from the session: " . json_encode($sessionLogin->allowedResolutions));
+                return $sessionLogin->allowedResolutions;
             }
 
-            // If user is not logged in OR allowedResolutions is null/empty, try to re-login using database streamer credentials
-            if (!static::isLogged()) {
-                _error_log("Login::getAllowedResolutions - User not logged in, attempting re-login with database credentials");
-            } else {
-                _error_log("Login::getAllowedResolutions - allowedResolutions is null, attempting re-login with database credentials");
-            }
-
-            if (self::retryLoginWithDatabaseCredentials($streamersId)) {
-                // After re-login, check again for allowedResolutions
-                if (static::isLogged() && !empty($_SESSION['login']->allowedResolutions) && is_array($_SESSION['login']->allowedResolutions)) {
-                    _error_log("Login::getAllowedResolutions - Found allowedResolutions after re-login: " . json_encode($_SESSION['login']->allowedResolutions));
-                    return $_SESSION['login']->allowedResolutions;
+            // Keep the current site available to CLI callers without replacing a command's own login.
+            $followsJob = isCommandLineInterface() && (empty($sessionLogin->isLogged) || in_array($sessionLogin, self::$jobLogins, true));
+            $login = self::$jobLogins[$streamersId] ?? null;
+            $jobSite = false;
+            if ($login === null) {
+                $login = self::retryLoginWithDatabaseCredentials($streamersId, $jobSite);
+                // A remote login can supply restrictions even if the Encoder refused the local row.
+                // Only a login bound to the job may persist in the cache or CLI session.
+                if (!empty($login->isLogged) && (int) $login->streamers_id === $streamersId) {
+                    self::$jobLogins[$streamersId] = $login;
                 }
             }
-
-            _error_log("Login::getAllowedResolutions - No allowedResolutions found even after re-login attempt");
-            return null;
+            if ($followsJob) {
+                $_SESSION['login'] = self::$jobLogins[$streamersId] ?? (object) array('isLogged' => false, 'streamer' => $jobSite);
+            }
+            if (empty($login->isLogged)) {
+                _error_log("Login::getAllowedResolutions - streamers_id=$streamersId could not log in, no allowedResolutions");
+                return null;
+            }
+            $resolutions = $login->allowedResolutions ?? null;
+            $resolutions = !empty($resolutions) && is_array($resolutions) ? $resolutions : null;
+            _error_log("Login::getAllowedResolutions - streamers_id=$streamersId from its own login: " . json_encode($resolutions));
+            return $resolutions;
         }
 
         /**
-         * Attempt to re-login using database streamer credentials
-         * @return bool True if re-login was successful, false otherwise
+         * Log in with the credentials stored in a streamers row, for a job of that row.
+         * It never changes the session and never sets cookies.
+         * @return object|false The site's login answer, or false on failure
          */
-        private static function retryLoginWithDatabaseCredentials($streamersId) {
+        private static function retryLoginWithDatabaseCredentials($streamersId, &$streamerURL) {
             try {
                 if (!$streamersId) {
                     _error_log("Login::retryLoginWithDatabaseCredentials - No streamers_id found");
@@ -423,17 +458,14 @@ if (!class_exists('Login')) {
 
                 _error_log("Login::retryLoginWithDatabaseCredentials - Attempting re-login with user: $user, url: $streamerURL");
 
-                // Perform login with encoded password
-                self::run($user, $pass, $streamerURL, true);
-
-                // Check if login was successful and we now have allowedResolutions
-                if (self::isLogged() && isset($_SESSION['login']->allowedResolutions)) {
-                    _error_log("Login::retryLoginWithDatabaseCredentials - Re-login successful");
-                    return true;
+                // Streamer::verify() sets a short timeout even when it uses its cache.
+                $socketTimeout = ini_get('default_socket_timeout');
+                try {
+                    $login = self::requestLogin($user, $pass, $streamerURL, true, $streamer);
+                } finally {
+                    ini_set('default_socket_timeout', $socketTimeout);
                 }
-
-                _error_log("Login::retryLoginWithDatabaseCredentials - Re-login failed or no allowedResolutions returned");
-                return false;
+                return $login;
 
             } catch (Exception $e) {
                 _error_log("Login::retryLoginWithDatabaseCredentials - Exception: " . $e->getMessage());
