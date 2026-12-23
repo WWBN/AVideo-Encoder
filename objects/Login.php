@@ -180,6 +180,12 @@ if (!class_exists('Login')) {
                         error_log("Encoder Login Error: " . json_error()." $result");
                     }
                 }
+                if (empty($object->streamers_id)) {
+                    // Without a local streamers record, never trust the privileges in the remote answer
+                    $object->isStreamerAdmin = false;
+                    $object->isAdmin = false;
+                    $object->canUpload = false;
+                }
                 $object->aVideoURL = $url;
                 $object->result = '';
             } else {
