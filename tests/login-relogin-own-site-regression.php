@@ -30,12 +30,20 @@ class Configuration {
     public function getVersion() { return '8.2'; }
 }
 // Answers Streamer::getFirst() (query) and Streamer::get($user, $siteURL) (prepared statement).
-class ReloginTestDatabase {
+require_once __DIR__ . '/streamer-password-database.php';
+class ReloginTestDatabase extends StreamerPasswordDatabase {
     public $errno = 0, $error = '';
     private $params = [];
     private $first = false;
-    public function query($sql) { $this->first = true; return $this; }
-    public function prepare($sql) { $this->first = false; return $this; }
+    public function query($sql) {
+        if (strpos($sql, ' AS original ') !== false) { return parent::query($sql); }
+        $this->first = true;
+        return $this;
+    }
+    public function prepare($sql) {
+        $this->first = false;
+        return strpos($sql, 'UPDATE ') === 0 ? parent::prepare($sql) : $this;
+    }
     public function bind_param($types, ...$params) { $this->params = $params; return true; }
     public function execute() { return true; }
     public function get_result() { return $this; }
@@ -111,7 +119,11 @@ function startSessionA($resolutions) {
     return clone $_SESSION['login'];
 }
 // The CLI does not keep response headers, so the copy of Login.php calls this instead of setcookie().
-function recordTestCookie($name, $value, $expires, $path) {
+function recordTestCookie($name, $value, $expires, $path = null) {
+    $options = is_array($expires) ? $expires : ['expires' => $expires, 'path' => $path];
+    $GLOBALS['reloginTestCookieOptions'][$name] = $options;
+    $expires = $options['expires'];
+    $path = $options['path'];
     $GLOBALS['reloginTestCookies'][] = $name;
     $GLOBALS['reloginTestCookieData'][$name] = ['value' => $value, 'expires' => $expires, 'path' => $path];
 }
@@ -354,6 +366,14 @@ try {
     unset($GLOBALS['reloginDuringRequest']);
     ObjectYPT::$rows[2]['user'] = 'bob';
 
+    startSessionA([240]);
+    $global['forceStreamerSiteURL'] = 'https://forced.invalid/';
+    $GLOBALS['reloginDuringRequest'] = static function () { ObjectYPT::$rows[2]['siteURL'] = 'https://other.invalid/'; };
+    expectRelogin(Login::getAllowedResolutions(2) === null && ObjectYPT::$rows[2]['pass'] === 'stored-pass-b',
+        'A forced destination must not hide reassignment of the job row during login');
+    unset($GLOBALS['reloginDuringRequest'], $global['forceStreamerSiteURL']);
+    ObjectYPT::$rows[2]['siteURL'] = 'https://site-b.invalid/';
+
     // A remote login alone does not establish the local row for a worker.
     resetRelogin();
     Configuration::$allowedStreamersURL = 'https://site-a.invalid/';
@@ -379,6 +399,41 @@ try {
     expectRelogin(Login::getAllowedResolutions(2) === [480, 720] && ObjectYPT::$rows[2]['pass'] === 'newer-renewal',
         'A delayed job response preserves a newer renewal for the same account');
     unset($GLOBALS['reloginDuringRequest']);
+
+    // A user login replaces the stored value even when a job stored another one during the site verification.
+    $duringVerification = static function ($field, $value) use ($reloginTestDir, &$loginError) {
+        startSessionA([240]);
+        array_map('unlink', glob($reloginTestDir . '/*_verify.log'));
+        $GLOBALS['reloginDuringVerification'] = static function () use ($field, $value) { ObjectYPT::$rows[2][$field] = $value; };
+        $result = Login::run('bob', 'stored-pass-b', 'https://site-b.invalid/', true, $loginError);
+        unset($GLOBALS['reloginDuringVerification']);
+        return $result;
+    };
+    $duringVerification('pass', 'late-job-renewal');
+    expectRelogin(ObjectYPT::$rows[2]['pass'] === 'renewed-b' && $_SESSION['login']->streamers_id === 2,
+        'A user login replaces a value stored during its verification');
+    expectRelogin($duringVerification('user', 'carol') === false && ObjectYPT::$rows[2]['pass'] === 'stored-pass-b'
+        && $_SESSION['login']->streamers_id === 1, 'A row that became another account is not used by a user login');
+    expectRelogin(!empty($loginError) && strpos($loginError, 'account changed') !== false,
+        'A concurrent account edit gives the browser and API a retry message instead of a site ban');
+    ObjectYPT::$rows[2]['user'] = 'bob';
+
+    startSessionA([240]);
+    $global['mysqli']->beforeRead = static function ($id) { ObjectYPT::$rows[$id]['user'] = 'carol'; };
+    expectRelogin(Login::run('bob', 'stored-pass-b', 'https://site-b.invalid/', true, $loginError) === false
+        && $_SESSION['login']->streamers_id === 1 && !$reloginTestCookies && ObjectYPT::$rows[2]['pass'] === 'stored-pass-b',
+        'Reassignment just before the write also cancels login before changing the session or cookies');
+    ObjectYPT::$rows[2]['user'] = 'bob';
+    startSessionA([240]);
+    expectRelogin(Login::getAllowedResolutions(2) === null && Login::getStreamerId() === 1,
+        'A reassigned job row does not supply resolutions or replace the user session');
+    ObjectYPT::$rows[2]['user'] = 'bob';
+    startSessionA([240]);
+    $global['mysqli']->beforeRead = static function ($id) { ObjectYPT::$rows[$id]['pass'] = 'last-job-write'; };
+    Login::run('bob', 'stored-pass-b', 'https://site-b.invalid/', true, $loginError);
+    expectRelogin($loginError === null, 'A later successful login clears the earlier failure reason');
+    expectRelogin(ObjectYPT::$rows[2]['pass'] === 'renewed-b', 'A browser login replaces a job renewal just before the write');
+    $global['mysqli']->beforeRead = null;
 
     // A browser login still replaces the session and sets its cookies.
     startSessionA([240]);
@@ -418,6 +473,20 @@ try {
         expectRelogin($reloginTestCookieData['encoder_pass']['value'] === 'encoded-manual-entry'
             && ObjectYPT::$rows[2]['pass'] === '_user_hash_fixture', 'A typed password does not put the login token of the site in a cookie');
     }
+
+    foreach ([null, 'off', 'OFF', 'on', '1'] as $https) {
+        startSessionA([240]);
+        $_SERVER['HTTPS'] = $https;
+        $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https';
+        $reloginTestCookieOptions = [];
+        Login::run('bob', 'stored-pass-b', 'https://site-b.invalid/', true);
+        expectRelogin(count($reloginTestCookieOptions) === 3, 'Every browser login sets all cookies');
+        foreach ($reloginTestCookieOptions as $name => $options) {
+            expectRelogin($options['httponly'] === true && $options['secure'] === in_array($https, ['on', '1'], true)
+                && !array_key_exists('samesite', $options), "$name uses the request transport and browser SameSite default");
+        }
+    }
+    unset($_SERVER['HTTPS'], $_SERVER['HTTP_X_FORWARDED_PROTO']);
 
     // Only an allowed site gets the cookie credentials.
     Configuration::$allowedStreamersURL = 'https://site-b.invalid/';

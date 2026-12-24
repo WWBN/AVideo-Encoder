@@ -1971,7 +1971,10 @@ function getCategoriesSelect($id)
         <?php
         array_multisort(array_column($_SESSION['login']->categories, 'hierarchyAndName'), SORT_ASC, $_SESSION['login']->categories);
         foreach ($_SESSION['login']->categories as $key => $value) {
-            echo '<option value="' . $value->id . '">' . $value->hierarchyAndName . '</option>';
+            // The site sends names partly HTML-encoded (stored names) and partly decoded (parent
+            // names), so decode first and encode exactly once.
+            $categoryName = html_entity_decode((string) $value->hierarchyAndName, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            echo '<option value="' . intval($value->id) . '">' . htmlspecialchars($categoryName, ENT_QUOTES, 'UTF-8') . '</option>';
         }
         ?>
     </select>

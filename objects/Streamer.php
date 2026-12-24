@@ -213,6 +213,13 @@ if (!class_exists('Streamer')) {
             return substr(preg_replace('/[^\x21-\x7E]/', '', $target), 0, 200);
         }
 
+        // A forced destination changes where we log in, not which row owns the credential.
+        public function isSameAccount(Streamer $account)
+        {
+            return $this->id && (int) $this->id === (int) $account->id
+                && $this->user === $account->user && $this->siteURL === $account->siteURL;
+        }
+
         public function refreshAuthentication(
             #[\SensitiveParameter]
             $password = null
@@ -220,9 +227,10 @@ if (!class_exists('Streamer')) {
             $result = ['error' => true, 'msg' => 'Could not verify access to the site. Try again later.'];
             $user = $this->getUser();
             $site = $this->getSiteURL();
+            $account = clone $this;
             // Authenticate in a separate HTTP request; keep the current encoder session
             // and its admin/owner identity unchanged. Never send credentials in the URL.
-            $response = $this->requestAuthentication($password === null ? $this->getPass() : $password, $password === null);
+            $response = $this->requestAuthentication($password === null ? $account->getPass() : $password, $password === null);
             if (!is_object($response) || !isset($response->isLogged)) {
                 if (is_object($response) && ($response->code ?? '') === 'streamer_redirected') {
                     // Not transient: "try again later" would hide a site URL/proxy misconfiguration.
@@ -239,19 +247,71 @@ if (!class_exists('Streamer')) {
                     : 'Login was not accepted. Check the password or sign in through the site.';
                 return $result;
             }
-            if (empty($response->canUpload) || empty($response->user) || strcasecmp($response->user, $user) !== 0 || empty($response->pass)) {
+            if (empty($response->canUpload) || empty($response->user) || strcasecmp($response->user, $user) !== 0
+                || empty($response->pass) || !is_string($response->pass)) {
                 $result['msg'] = 'The site did not authorize uploads for this account.';
                 return $result;
             }
             // Reload before saving so renewal cannot overwrite concurrent account edits.
-            if (!$this->load($this->getId()) || $this->getUser() !== $user || $this->getSiteURL() !== $site) {
+            if (!$this->load($this->getId()) || !$this->isSameAccount($account)) {
                 return $result;
             }
-            $this->setPass($response->pass);
-            if (!$this->save()) {
-                return $result;
+            // A typed password replaces whatever is stored now; a stored one only replaces itself.
+            $expectedPass = $password === null ? $account->getPass() : $this->getPass();
+            if ($this->getPass() !== $response->pass && !$this->replacePass($expectedPass, $response->pass, $password !== null)) {
+                // A valid credential can be unchanged, or another request may have renewed this same account.
+                if (!$this->load($this->getId()) || !$this->isSameAccount($account)) {
+                    return $result;
+                }
+                $renewedElsewhere = $password === null && $this->getPass() !== '' && $this->getPass() !== $expectedPass;
+                if (!$renewedElsewhere && $this->getPass() !== self::normalizePass($response->pass)) {
+                    return $result;
+                }
             }
             return ['error' => false, 'msg' => 'Access renewed.'];
+        }
+
+        /**
+         * Store a renewed password with one conditional UPDATE, which is atomic on any storage engine.
+         * A job only replaces the password it used. An interactive login authenticates on its own, so
+         * it replaces whatever password this same account has now.
+         * Values are compared as read on this connection, and the UPDATE repeats the hexadecimal form
+         * made by the database, so neither depends on the connection charset or the column collation.
+         * @return bool true only when this request changed the stored password
+         */
+        public function replacePass(
+            #[\SensitiveParameter]
+            $expectedPass,
+            #[\SensitiveParameter]
+            $newPass,
+            $userLogin = false
+        ) {
+            global $global;
+            $id = (int) $this->getId();
+            if (!$id || !is_string($expectedPass) || !is_string($newPass) || $newPass === '') {
+                return false;
+            }
+            $newPass = self::normalizePass($newPass);
+            $table = static::getTableName();
+            $original = "CONCAT(HEX(user), ':', HEX(siteURL)" . ($userLogin ? '' : ", ':', HEX(pass)") . ')';
+            try {
+                $result = $global['mysqli']->query("SELECT user, siteURL, pass, {$original} AS original FROM {$table} WHERE id = {$id}");
+                $row = $result ? $result->fetch_assoc() : null;
+                if (!$row || $row['user'] !== $this->user || $row['siteURL'] !== $this->siteURL
+                    || (!$userLogin && $row['pass'] !== $expectedPass) || $row['pass'] === $newPass) {
+                    return false;
+                }
+                $stmt = $global['mysqli']->prepare("UPDATE {$table} SET pass = ?, modified = now() WHERE id = ? AND {$original} = ?");
+                if (!$stmt || !$stmt->bind_param('sis', $newPass, $id, $row['original']) || !$stmt->execute()
+                    || $stmt->affected_rows !== 1) {
+                    return false;
+                }
+            } catch (\mysqli_sql_exception $e) {
+                _error_log("Streamer::replacePass could not update streamers_id={$id}: (" . $e->getCode() . ")");
+                return false;
+            }
+            $this->pass = $newPass;
+            return true;
         }
 
         public function save()
@@ -324,21 +384,43 @@ if (!class_exists('Streamer')) {
             return addLastSlash($url);
         }
 
-        static function isURLAllowed($siteURL)
+        /**
+         * Whether a sign-in link may log in without a click: only to a site this Encoder names,
+         * the forced site or an entry of a non-empty "Allowed Streamers" list. An empty list
+         * accepts every site, so there the person confirms the site first.
+         */
+        static function isSignInLinkTrusted($siteURL)
+        {
+            global $global;
+            if (!is_string($siteURL) || trim($siteURL) === '') {
+                return false;
+            }
+            $siteURL = addLastSlash(trim($siteURL));
+            if (!empty($global['forceStreamerSiteURL'])) {
+                return $siteURL === addLastSlash(trim($global['forceStreamerSiteURL']));
+            }
+            // Automatic submission requires an explicit entry. The normal login check also
+            // permits local development sites that the operator did not list.
+            return static::isURLAllowed($siteURL, true);
+        }
+
+        static function isURLAllowed($siteURL, $explicitOnly = false)
         {
             if (substr($siteURL, -1) !== '/') {
                 $siteURL .= "/";
             }
             $config = new Configuration();
             $urls = $config->getAllowedStreamersURL();
-            if (empty($urls)) {
-                return true;
+            if (empty($urls) || ($explicitOnly && trim($urls) === '')) {
+                return !$explicitOnly;
             }
             $allowed = preg_split('/\r\n|\r|\n/', $urls);
-            $allowed[] = "http://localhost/AVideo/";
-            $allowed[] = "http://127.0.0.1/AVideo/";
-            $allowed[] = "https://localhost/AVideo/";
-            $allowed[] = "https://127.0.0.1/AVideo/";
+            if (!$explicitOnly) {
+                $allowed[] = "http://localhost/AVideo/";
+                $allowed[] = "http://127.0.0.1/AVideo/";
+                $allowed[] = "https://localhost/AVideo/";
+                $allowed[] = "https://127.0.0.1/AVideo/";
+            }
 
             $return = false;
 
@@ -424,13 +506,13 @@ if (!class_exists('Streamer')) {
 
         function setPass(#[\SensitiveParameter] $pass)
         {
+            $this->pass = self::normalizePass($pass);
+        }
+
+        private static function normalizePass(#[\SensitiveParameter] $pass)
+        {
             $config = new Configuration();
-            if (version_compare($config->getVersion(), '4.0') < 0) {
-                $pass = substr($pass, 0, 45);
-            }else{
-                $pass = substr($pass, 0, 255);
-            }
-            $this->pass = $pass;
+            return substr($pass, 0, version_compare($config->getVersion(), '4.0') < 0 ? 45 : 255);
         }
 
         function setCreated($created)

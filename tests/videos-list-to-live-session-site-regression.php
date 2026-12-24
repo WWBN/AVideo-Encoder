@@ -14,6 +14,15 @@ if (($argv[1] ?? '') === '--child') {
     }
     $_REQUEST = ['playlists_id' => 7, 'APISecret' => 'test', 'webSiteRootURL' => $case['requested']] + ($case['request'] ?? []);
     $GLOBALS['childCase'] = $case;
+    if (!empty($case['loginCancelled'])) {
+        // Login::run() returns false and leaves the session of another account on the same site.
+        class Login {
+            public static function run($user, $pass, $site, $encoded, &$loginError = null) { return false; }
+            public static function isLogged() { return true; }
+            public static function isSessionFromSite($site) { return true; }
+            public static function canStream() { return false; }
+        }
+    }
     require $argv[2] . '/view/videosListToLive.php';
     exit;
 }
@@ -94,6 +103,8 @@ $cases = [
     ['credentials for the requested site', 'cannot stream', ['requested' => $site, 'session' => 'https://other.invalid/', 'canStream' => true,
         'request' => $credentials, 'answer' => ['isLogged' => true, 'canStream' => false]]],
     ['refused credentials', 'Could not login', ['requested' => $site, 'session' => $site, 'canStream' => true, 'request' => $credentials]],
+    ['cancelled login with a session on the same site', 'Could not login', ['requested' => $site, 'session' => $site,
+        'loginCancelled' => true, 'request' => $credentials]],
 ];
 
 $root = dirname(__DIR__);

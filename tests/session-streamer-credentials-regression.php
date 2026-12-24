@@ -22,6 +22,8 @@ namespace {
     function getUpdatesFiles() { return []; }
     function addLastSlash($word) { return $word . (substr($word, -1) === '/' ? '' : '/'); }
     function getExternalHttpUrlForShell($url, $context = '') { return $url; }
+    function isCommandLineInterface() { return true; }
+    function _error_log($message) {}
     function getSelfUserAgent() { return 'AVideoEncoder regression'; }
     function getAdvancedCustomizedObjectData() { return (object) ['showLocalEncoder' => true]; }
     function getEncoderAdminCSRFToken() { return 'csrf-regression'; }
@@ -243,6 +245,61 @@ namespace {
         expectSessionSite(Login::getSessionStreamerURL() === '', 'A blank session site must not become a relative address');
         setSessionSite($siteA, $siteB, " \t ");
         expectSessionSite(Login::getSessionStreamerURL() === '', 'A blank forced site must not become a relative address');
+
+        $_SESSION['login']->categories = [
+            (object) ['id' => '5suffix', 'hierarchyAndName' => 'Rock &amp; Roll'],
+            (object) ['id' => 6, 'hierarchyAndName' => 'Rock & Roll'],
+            (object) ['id' => 7, 'hierarchyAndName' => 'Arts & Crafts/&lt;Jazz&gt; &quot;Live&quot;'],
+        ];
+        ob_start();
+        getCategoriesSelect('categories_id_upload');
+        $select = ob_get_clean();
+        foreach ([5, 6] as $id) {
+            expectSessionSite(strpos($select, '<option value="' . $id . '">Rock &amp; Roll</option>') !== false,
+                "Category $id renders its integer id and exactly one level of encoding");
+        }
+        expectSessionSite(strpos($select, '<option value="7">Arts &amp; Crafts/&lt;Jazz&gt; &quot;Live&quot;</option>') !== false,
+            'Mixed parent and child category names stay text');
+
+        // The Streamer button supplies encoded credentials. Only a configured destination submits on page load.
+        foreach ([
+            ['public', '', '', $siteB, false],
+            ['blank', " \r\n ", '', $siteB, false],
+            ['listed', "$siteA\r\n https://b.invalid ", '', $siteB, true],
+            ['unlisted', $siteA, '', $siteB, false],
+            ['forced', '', $siteA, $siteB, true],
+            ['http', 'http://b.invalid', '', 'http://b.invalid/', true],
+            ['listed without scheme', 'b.invalid', '', $siteB, true],
+            ['different path', $siteB . 'studio/', '', $siteB, false],
+            ['different port', 'https://b.invalid:8443/', '', $siteB, false],
+            ['implicit local exception', $siteA, '', 'http://localhost/AVideo/', false],
+            ['explicit local entry', 'http://localhost/AVideo/', '', 'http://localhost/AVideo/', true],
+        ] as [$case, $allowed, $forced, $requested, $submit]) {
+            Configuration::$allowedStreamersURL = $allowed;
+            setSessionSite($siteA, $requested, $forced);
+            $_GET = $_REQUEST += ['user' => 'bob', 'pass' => 'encoded-b', 'encodedPass' => '1'];
+            $html = renderIndex();
+            expectSessionSite(!isset($_SESSION['login']) && strpos($html, 'value="' . ($forced ?: $requested) . '" required') !== false
+                && strpos($html, 'value="bob" required') !== false && strpos($html, 'value="encoded-b"') !== false
+                && strpos($html, 'var encodedPass = true;') !== false, "$case link logs off and prefills the correct form");
+            expectSessionSite((strpos($html, "$('#loginForm').submit()") !== false) === $submit
+                && (strpos($html, "$('#mainButton').focus()") !== false) === !$submit
+                && (strpos($html, 'Check the Streamer Site, then click Sign in.') !== false) === !$submit,
+                "$case link uses the expected confirmation policy");
+        }
+        Configuration::$allowedStreamersURL = $siteA;
+        setSessionSite(null, $siteB);
+        $_REQUEST += ['user' => 'bob', 'pass' => 'encoded-b'];
+        $_GET = ['webSiteRootURL' => $siteA, 'user' => 'bob', 'pass' => 'encoded-b'];
+        expectSessionSite(strpos(renderIndex(), "$('#loginForm').submit()") === false,
+            'The trust check uses the site in the form even when the query and request differ');
+        unset($_GET['webSiteRootURL']);
+        expectSessionSite(strpos(renderIndex(), "$('#mainButton').focus()") === false, 'Credentials alone are not a complete sign-in link');
+        setSessionSite($siteA, $siteB);
+        $_GET = $_REQUEST += ['user' => 'bob', 'pass' => 'encoded-b', 'justLogin' => '1'];
+        expectSessionSite(strpos(renderIndex(), 'id="fileupload"') !== false && Login::getStreamerId() === 1,
+            'The return after login does not log off or submit again');
+        $_GET = [];
 
         // No session at all.
         setSessionSite(null, $siteB);

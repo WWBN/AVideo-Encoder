@@ -82,7 +82,11 @@ if (!Streamer::isURLAllowed($requestedStreamerURL) || !isRegisteredStreamerURL($
 
 if (!empty($_REQUEST['webSiteRootURL']) && !empty($_REQUEST['user']) && !empty($_REQUEST['pass']) && empty($_REQUEST['justLogin'])) {
     error_log("videosListToLive: Login::run");
-    Login::run($_REQUEST['user'], $_REQUEST['pass'], $_REQUEST['webSiteRootURL'], true);
+    // A cancelled login leaves the previous session intact. Do not broadcast with that account's stream key.
+    if (Login::run($_REQUEST['user'], $_REQUEST['pass'], $_REQUEST['webSiteRootURL'], true, $loginError) === false) {
+        $obj->msg = $loginError ?? "Could not login";
+        die(json_encode($obj));
+    }
 }
 // The session may have been created for another site, so it must match the requested one
 if (!Login::isLogged() || !Login::isSessionFromSite($requestedStreamerURL)) {

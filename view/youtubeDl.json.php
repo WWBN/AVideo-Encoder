@@ -21,12 +21,18 @@ if (empty($_REQUEST['videoURL'])) {
     error_log("youtubeDl.json: videoURL is empty");
     $obj->msg = "videoURL is empty";
 } else {
+    $loginCancelled = false;
     if (!empty($_REQUEST['webSiteRootURL']) && !empty($_REQUEST['user']) && !empty($_REQUEST['pass']) && empty($_REQUEST['justLogin'])) {
         error_log("youtubeDl.json: Attempting login with provided credentials");
-        Login::run($_REQUEST['user'], $_REQUEST['pass'], $_REQUEST['webSiteRootURL'], true);
+        // A cancelled login leaves the previous session intact. Do not import under that account.
+        $loginCancelled = Login::run($_REQUEST['user'], $_REQUEST['pass'], $_REQUEST['webSiteRootURL'], true, $loginError) === false;
     }
 
-    if (!Login::canUpload()) {
+    if ($loginCancelled) {
+        error_log("youtubeDl.json: Login was cancelled");
+        $obj->error = true;
+        $obj->msg = $loginError ?? 'Could not sign in to the Streamer.';
+    } elseif (!Login::canUpload()) {
         error_log("youtubeDl.json: User does not have upload permissions");
         $obj->msg = "This user can not upload files";
     } else {

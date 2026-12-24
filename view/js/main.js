@@ -71,7 +71,12 @@ function loadCategories(streamerURL) {
                 if (typeof response.rows[item] != 'object') {
                     continue;
                 }
-                $('.categories_id').append('<option value="' + response.rows[item].id + '"> ' + response.rows[item].hierarchyAndName + '</option>');
+                // Names can arrive HTML-encoded: decode once, then set as text. Use the native innerHTML of a
+                // textarea (its content is never parsed as elements); jQuery .html() could parse it as HTML.
+                var categoryDecoder = document.createElement('textarea');
+                categoryDecoder.innerHTML = String(response.rows[item].hierarchyAndName);
+                var categoryName = categoryDecoder.value;
+                $('.categories_id').append($('<option></option>').val(parseInt(response.rows[item].id, 10) || 0).text(' ' + categoryName));
             }
             modal.hidePleaseWait();
         }

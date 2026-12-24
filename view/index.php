@@ -22,7 +22,8 @@ require_once '../objects/Login.php';
 require_once '../objects/LocalEncoderPromotion.php';
 require_once '../locale/function.php';
 
-if (!empty($_GET['webSiteRootURL']) && !empty($_GET['user']) && !empty($_GET['pass']) && empty($_GET['justLogin'])) {
+$isSignInLink = !empty($_GET['webSiteRootURL']) && !empty($_GET['user']) && !empty($_GET['pass']) && empty($_GET['justLogin']);
+if ($isSignInLink) {
     Login::logoff();
 }
 $rows = Encoder::getAllQueue();
@@ -44,7 +45,8 @@ if (empty($_COOKIE['format']) && !empty($_SESSION['format'])) {
 $safeLang = htmlspecialchars(strtolower((string) @$_SESSION['lang']), ENT_QUOTES, 'UTF-8');
 // The request may prefill the sign-in site, but index.header.php replaces $streamerURL and never uses
 // the request's address for scripts.
-$safeSignInURL = htmlspecialchars((string) $streamerURL, ENT_QUOTES, 'UTF-8');
+$signInURL = $streamerURL;
+$safeSignInURL = htmlspecialchars((string) $signInURL, ENT_QUOTES, 'UTF-8');
 $safeRequestUser = htmlspecialchars((string) @$_REQUEST['user'], ENT_QUOTES, 'UTF-8');
 $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UTF-8');
 ?>
@@ -232,14 +234,22 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                         return false;
                     });
 
-                    $('#inputPassword').keyup(function() {
+                    // Only a changed value is a typed password: moving through the field with Tab keeps the link's one.
+                    $('#inputPassword').on('input', function() {
                         encodedPass = false;
                     });
 
                     <?php
-                    // if pass all parameters submit the form
-                    if (!empty($safeSignInURL) && !empty($_GET['user']) && !empty($_GET['pass']) && empty($_GET['justLogin'])) {
-                        echo '$(\'#loginForm\').submit()';
+                    // If the link has all parameters, submit the form. A link can come from any page, so sign in
+                    // without a click only to a site the Encoder names (forced site or "Allowed Streamers").
+                    // With an open list the form stays filled in and the person confirms the site.
+                    if ($isSignInLink && !empty($safeSignInURL)) {
+                        if (Streamer::isSignInLinkTrusted($signInURL)) {
+                            echo '$(\'#loginForm\').submit()';
+                        } else {
+                            echo '$(\'<div class="alert alert-info" role="status"></div>\').text(' . json_encode(__('Check the Streamer Site, then click Sign in.'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ').prependTo(\'#loginForm\');';
+                            echo '$(\'#mainButton\').focus();';
+                        }
                     }
                     ?>
 

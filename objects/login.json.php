@@ -20,10 +20,10 @@ if (!Streamer::isURLAllowed($_POST['siteURL'])) {
     die(json_encode($object));
 }
 error_log('login.json: Login::run');
-$loginResult = Login::run($_POST['user'], $_POST['pass'], $_POST['siteURL'], $_POST['encodedPass']);
+$loginResult = Login::run($_POST['user'], $_POST['pass'], $_POST['siteURL'], $_POST['encodedPass'], $loginError);
 if ($loginResult === false) {
-    error_log('login.json: Login::run returned false (site not verified/banned)');
-    $object->error = 'Your site is banned';
+    error_log('login.json: Login::run returned false (site verification or account check failed)');
+    $object->error = $loginError ?? 'Your site is banned';
     die(json_encode($object));
 }
 if (!empty($_SESSION['login'])) {

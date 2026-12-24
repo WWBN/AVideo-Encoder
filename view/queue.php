@@ -17,7 +17,12 @@ if (!empty($_POST['user']) && !empty($_POST['pass']) && !empty($_POST['notifyURL
         echo $error . PHP_EOL;
     }
     error_log($error);
-    Login::run($_POST['user'], $_POST['pass'], $_POST['notifyURL'], isCommandLineInterface() ? false : true);
+    // A cancelled login leaves the previous session intact. Do not queue a job under that account.
+    if (Login::run($_POST['user'], $_POST['pass'], $_POST['notifyURL'], !isCommandLineInterface(), $loginError) === false) {
+        http_response_code(403);
+        echo json_encode(['error' => true, 'msg' => $loginError ?? 'Could not sign in to the Streamer.']);
+        exit;
+    }
 }
 
 $e = new Encoder(@$_POST['id']);

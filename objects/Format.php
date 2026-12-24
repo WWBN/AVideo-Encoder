@@ -632,7 +632,10 @@ if (!class_exists('Format')) {
             $availableResolutions = Format::getAvailableResolutions();
 
             // Get the final resolutions that will be used for encoding (with user restrictions)
-            $finalResolutions = self::getSelectedResolutionsWithUserRestrictions($streamersId);
+            // A failed login is not cached, so ask once and use the same answer for the list and the labels.
+            require_once __DIR__ . '/Login.php';
+            $userAllowedResolutions = Login::getAllowedResolutions($streamersId);
+            $finalResolutions = self::getFinalResolutions($userAllowedResolutions, self::getSelectedResolutions());
 
             foreach ($availableResolutions as $key => $resolution) {
                 // Check if this resolution will actually be encoded for the current user
@@ -645,9 +648,6 @@ if (!class_exists('Format')) {
                 $label = "<span class='label label-";
 
                 // Different color based on user permissions
-                require_once __DIR__ . '/Login.php';
-                $userAllowedResolutions = Login::getAllowedResolutions($streamersId);
-
                 if (empty($userAllowedResolutions) || in_array($resolution, $userAllowedResolutions)) {
                     $label .= "success"; // Green for allowed resolutions
                 } else {

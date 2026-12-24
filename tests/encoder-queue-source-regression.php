@@ -7,7 +7,7 @@ if (PHP_SAPI !== 'cli') {
     exit(1);
 }
 
-// Child process: runs the real view/queue.php source with stub classes and no database.
+// Child process: runs the real view/queue.php (or another view that queues jobs) source with stub classes and no database.
 if (($argv[1] ?? '') === '--queue-child') {
     $queueTestScenario = json_decode(base64_decode($argv[2]), true);
     $global = [
@@ -17,7 +17,7 @@ if (($argv[1] ?? '') === '--queue-child') {
         'allowed' => ['mp4', 'mp3'],
     ];
     require_once dirname(__DIR__) . '/objects/functions.php';
-    $queueTestState = ['saved' => null, 'requeued' => false];
+    $queueTestState = ['saved' => null, 'requeued' => false, 'importedBy' => null];
     register_shutdown_function(function () {
         global $queueTestState;
         echo "\nSTATE:" . json_encode($queueTestState) . "\n";
@@ -31,7 +31,18 @@ if (($argv[1] ?? '') === '--queue-child') {
         public static function getStreamerId() { return $GLOBALS['queueTestScenario']['streamerId'] ?? 1; }
         public static function getStreamerUser() { return 'user'; }
         public static function getStreamerURL() { return $GLOBALS['queueTestScenario']['streamerURL']; }
-        public static function run() { throw new RuntimeException('Login::run must not be called'); }
+        public static function run($user, $pass, $site, $encoded, &$loginError = null)
+        {
+            global $queueTestScenario;
+            if (!isset($queueTestScenario['loginId'])) { throw new RuntimeException('Login::run must not be called'); }
+            if (!$queueTestScenario['loginId']) {
+                // Login::run leaves the previous session intact when the account changes.
+                $loginError = 'The Streamer account changed during sign-in. Please sign in again.';
+                return false;
+            }
+            $queueTestScenario['streamerId'] = $queueTestScenario['loginId'];
+            $queueTestScenario['streamerURL'] = $site;
+        }
     }
 
     class Streamer
@@ -87,14 +98,19 @@ if (($argv[1] ?? '') === '--queue-child') {
         }
         public static function deleteEncodedOutputFiles($id) {}
         public static function getVideosId($id) { return (object) ['videos_id' => 7]; }
-        public static function sendFile() { throw new RuntimeException('sendFile must not be called'); }
+        public static function sendFile($file = '', $data = null, $format = '', $encoder = null)
+        {
+            // An import has chosen its account here. Stop before any request to the Streamer.
+            $GLOBALS['queueTestState']['importedBy'] = $encoder ? $encoder->getStreamers_id() : 0;
+            throw new RuntimeException('sendFile must not be called');
+        }
     }
 
     $_GET = ['ignoreCommandLineInterface' => 1];
     // An explicit format, or decideFormatOrder() asks the (unreachable) Streamer through decideFromPlugin().
     $_POST = $queueTestScenario['post'] + ['inputAutoHLS' => 'true'];
     $_REQUEST = $_POST;
-    $source = file_get_contents(dirname(__DIR__) . '/view/queue.php');
+    $source = file_get_contents(dirname(__DIR__) . '/view/' . ($queueTestScenario['view'] ?? 'queue.php'));
     $source = preg_replace('/^[ \t]*require_once .*;\r?$/m', '', $source);
     // Never dispatch the real worker from a test.
     $source = str_replace('execRun();', '', $source);
@@ -259,6 +275,23 @@ try {
     // The real view/queue.php
     $root = $testDir . '/encoder/';
     $base = ['root' => $root, 'streamerURL' => $publicStreamer, 'streamerId' => 1];
+    $loginPost = ['user' => 'bob', 'pass' => 'fixture', 'notifyURL' => 'https://203.0.113.20/',
+        'fileURI' => 'https://203.0.113.20/media/video.mp4', 'videos_id' => 1];
+    $result = runQueueChild($base + ['loginId' => 2, 'post' => $loginPost]);
+    expectQueue(($result['state']['saved']['streamers_id'] ?? 0) === 2, 'An explicit queue login uses the newly signed-in account');
+    $result = runQueueChild($base + ['loginId' => 0, 'post' => $loginPost]);
+    expectQueue($result['state']['saved'] === null, 'A cancelled queue login never saves a job under the previous session');
+    expectQueue(strpos($result['output'], 'account changed') !== false, 'A cancelled queue login reports the account change');
+    $import = ['view' => 'youtubeDl.json.php', 'post' => ['user' => 'bob', 'pass' => 'fixture', 'webSiteRootURL' => 'https://203.0.113.20/',
+        'videoURL' => 'https://203.0.113.20/media/video.mp4', 'videoTitle' => 'video']];
+    $result = runQueueChild($base + $import + ['loginId' => 2]);
+    expectQueue(($result['state']['importedBy'] ?? 0) === 2, 'An explicit import login uses the newly signed-in account');
+    $result = runQueueChild($base + $import + ['loginId' => 0]);
+    expectQueue($result['state']['importedBy'] === null && strpos($result['output'], 'account changed') !== false,
+        'A cancelled import login never imports under the previous session');
+    unset($import['post']['user'], $import['post']['pass']);
+    $result = runQueueChild($base + $import);
+    expectQueue(($result['state']['importedBy'] ?? 0) === 1, 'An import without credentials keeps using the session account');
     $result = runQueueChild($base + ['canBulkEncode' => true, 'post' => ['fileURI' => $root . 'videos/configuration.php', 'videos_id' => 1]]);
     expectQueue(empty($result['state']['saved']) && strpos($result['output'], 'not allowed') !== false, 'queue.php refuses the Encoder configuration.php path');
     $result = runQueueChild($base + ['post' => ['fileURI' => 'https://encoder.example.test/videos/configuration.php', 'videos_id' => 1]]);
@@ -275,6 +308,9 @@ try {
     expectQueue(($result['state']['saved']['fileURI'] ?? '') === $testDir . '/bulk/movie.mp4', 'queue.php accepts a Bulk Encode file');
 
     $job = ['id' => 12, 'streamers_id' => 2, 'status' => 'error'];
+    $result = runQueueChild(['streamerId' => 2, 'loginId' => 0, 'job' => $job, 'post' => ['id' => 12] + $loginPost] + $base);
+    expectQueue($result['state']['requeued'] === false && strpos($result['output'], 'account changed') !== false,
+        'A cancelled queue login never re-queues a job owned by the previous session');
     $result = runQueueChild($base + ['job' => $job, 'post' => ['id' => 12, 'fileURI' => 'x']]);
     expectQueue(empty($result['state']['requeued']) && strpos($result['output'], 'your own jobs') !== false, "queue.php refuses re-queuing another Streamer's job");
     $result = runQueueChild(['streamerId' => 0] + $base + ['job' => $job, 'post' => ['id' => 12, 'fileURI' => 'x']]);

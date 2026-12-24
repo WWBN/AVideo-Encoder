@@ -27,11 +27,11 @@ class Configuration {
     public function getDefaultPriority() { return 6; }
     public function getVersion() { return '8.2'; }
 }
-// Answers the only query used here: Streamer::get($user, $siteURL).
-class LoginTestDatabase {
+require_once __DIR__ . '/streamer-password-database.php';
+class LoginTestDatabase extends StreamerPasswordDatabase {
     public $errno = 0, $error = '';
     private $params = [];
-    public function prepare($sql) { return $this; }
+    public function prepare($sql) { return strpos($sql, 'UPDATE ') === 0 ? parent::prepare($sql) : $this; }
     public function bind_param($types, ...$params) { $this->params = $params; return true; }
     public function execute() { return true; }
     public function get_result() { return $this; }

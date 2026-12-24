@@ -33,13 +33,15 @@ if (!class_exists('Login')) {
             #[\SensitiveParameter]
             $pass,
             $aVideoURL,
-            $encodedPass = false
+            $encodedPass = false,
+            &$loginError = null
         ) {
             self::$userLoginTried = true;
             // Only for a login request: a worker keeps its own limits while it encodes
             ini_set('memory_limit', '50M');
             ini_set('max_execution_time', 10);
-            $object = self::requestLogin($user, $pass, $aVideoURL, $encodedPass);
+            $loginError = null;
+            $object = self::requestLogin($user, $pass, $aVideoURL, $encodedPass, null, $loginError);
             if ($object === false) {
                 return false;
             }
@@ -59,7 +61,8 @@ if (!class_exists('Login')) {
             $pass,
             $aVideoURL,
             $encodedPass,
-            ?Streamer $jobStreamer = null
+            ?Streamer $jobStreamer = null,
+            &$loginError = null
         ) {
             global $_runLogin, $global;
             $isUserLogin = $jobStreamer === null;
@@ -192,31 +195,36 @@ if (!class_exists('Login')) {
                                 _error_log("Verification unavailable; allowing login for {$aVideoURL}: {$verificationMessage}");
                             }
 
-                            if (!$isUserLogin) {
-                                // Reload after both network calls: save() writes the entire row.
-                                $s = new Streamer($object->streamers_id);
-                                if (!$s->getId() || $s->getUser() !== $jobStreamer->getUser()
-                                    || $s->getSiteURL() !== $jobStreamer->getSiteURL()) {
-                                    return false;
-                                }
-                            }
-                            $object->isStreamerAdmin = $object->isAdmin;
-                            $object->isAdmin = $s->getIsAdmin();
                             if (!$encodedPass || $encodedPass === 'false') {
                                 $pass = encryptPassword($pass, $aVideoURL);
                             }
-                            // Only renew the credential the job used. Another request may have renewed it already.
-                            if (is_string($object->pass ?? null) && $object->pass !== ''
-                                && ($isUserLogin || $s->getPass() === $jobStreamer->getPass())) {
-                                $s->setPass($object->pass);
-                                $s->save();
+                            // Only renew the credential the job used. A user login can replace a job renewal.
+                            if (is_string($object->pass ?? null) && $object->pass !== '') {
+                                $s->replacePass($s->getPass(), $object->pass, $isUserLogin);
                             }
+                            // A skipped write can mean either a concurrent renewal or a reassigned row.
+                            // Check the account after the write, before using it for the session or job.
+                            $current = new Streamer($object->streamers_id);
+                            if (!$current->isSameAccount($s)) {
+                                $loginError = 'The Streamer account changed during sign-in. Please sign in again.';
+                                return false;
+                            }
+                            $object->isStreamerAdmin = $object->isAdmin;
+                            $object->isAdmin = $current->getIsAdmin();
                             // Only set cookies for browser requests; CLI workers do not need headers.
                             if ($isUserLogin && !isCommandLineInterface() && !headers_sent()) {
-                                $cookieLife = time() + 3600 * 24 * 2; // 2 day
-                                setcookie("encoder_user", $user, $cookieLife, "/");
-                                setcookie("encoder_pass", $pass, $cookieLife, "/");
-                                setcookie("encoder_aVideoURL", $aVideoURL, $cookieLife, "/");
+                                // Page scripts never read these cookies, so keep them out of JavaScript's reach.
+                                // SameSite is left to the browser default, as before.
+                                $cookieOptions = array(
+                                    'expires' => time() + 3600 * 24 * 2, // 2 day
+                                    'path' => '/',
+                                    // Secure only when this request itself came over HTTPS, so plain HTTP setups keep working.
+                                    'secure' => !empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off',
+                                    'httponly' => true,
+                                );
+                                setcookie("encoder_user", $user, $cookieOptions);
+                                setcookie("encoder_pass", $pass, $cookieOptions);
+                                setcookie("encoder_aVideoURL", $aVideoURL, $cookieOptions);
                             } else {
                                 error_log("Login::run skip setcookie (cli=" . (isCommandLineInterface() ? 'true' : 'false') . ", headers_sent=" . (headers_sent() ? 'true' : 'false') . ")");
                             }
