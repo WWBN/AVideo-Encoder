@@ -32,7 +32,7 @@ if ($url === false) {
 $format = isset($_GET['format']) && is_string($_GET['format']) ? $_GET['format'] : '';
 
 if (!isURLaVODVideo($url)) {
-    error_log("ERROR URL is not a VOD {$url}");
+    error_log(redactPasswordsForLog("ERROR URL is not a VOD {$url}"));
     die();
 }
 
@@ -50,7 +50,7 @@ if (preg_match('/\.mp3$/i', $parts[0])) {
     $type = 'audio';
 }
 
-error_log("getImageMP4 Starts: " . escapeshellarg($url));
+error_log("getImageMP4 Starts: " . argvToLogString([$url]));
 
 if ($type === 'audio') {
     //ffmpeg -i inputfile.mp3 -lavfi showspectrumpic=s=800x400:mode=separate spectrogram.png

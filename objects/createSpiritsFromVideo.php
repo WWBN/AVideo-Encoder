@@ -80,14 +80,14 @@ $cmd = get_ffmpeg() . " -i {$urlEscaped} -map 0:v:0 -vf fps=1/{$step},"
         . " {$outPatternEscaped}  2>&1 ";
 
 $cmd = removeUserAgentIfNotURL($cmd);
-error_log("CreateSpirits: $cmd");
+error_log(redactPasswordsForLog("CreateSpirits: $cmd"));
 //var_dump($duration, $videoLength);echo $cmd;exit;
 exec($cmd, $output, $return_var);
 //error_log("CreateSpirits: ". json_encode($output));
 //error_log("CreateSpirits: ". json_encode($return_var));
 $dirSize = dirSize($dirname);
 if ($dirSize<100000){
-    error_log("CreateSpirits: ERROR on dirsize={$dirSize} {$cmd} " . json_encode(array_slice($output, -5)));
+    error_log(redactPasswordsForLog("CreateSpirits: ERROR on dirsize={$dirSize} {$cmd} ") . jsonEncodeForLog(array_slice($output, -5)));
     // getSpiritsFromVideo.php answers nothing for a while instead of the "creating images" placeholder
     file_put_contents("{$imageFileName}.failed", time());
     rrmdir($dirname);

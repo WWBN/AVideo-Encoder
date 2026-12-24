@@ -9,6 +9,19 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '../view/jquery-file-upload/js/main.js'), 'utf8');
 
+test('the language selector works with or without the configured Streamer plugin', () => {
+    const index = fs.readFileSync(path.join(__dirname, '../view/index.php'), 'utf8');
+    const script = index.split('<script>').find(block => block.split('</script>')[0].includes('.selectpicker()'));
+    let calls = 0;
+    const $ = selector => selector === '.selectpicker' ? $.fn : { ready: callback => callback() };
+    $.fn = {};
+    const initialize = () => vm.runInNewContext(script.split('</script>')[0], { $, document: {} });
+    initialize();
+    $.fn.selectpicker = () => calls++;
+    initialize();
+    assert.equal(calls, 1);
+});
+
 function loadUpload(editorEnabled = true) {
     const fields = { '#user': 'alice', '#pass': 'test-value', '#title': 'Example', '#videos_id': '' };
     const requests = [];

@@ -22,13 +22,13 @@ foreach ($scanVars as $value) {
     if (!empty($scanThis['base64Url'])) {
         $decodedUrl = decodeBase64UrlParameter($scanThis['base64Url']);
         if ($decodedUrl === false || !filter_var($decodedUrl, FILTER_VALIDATE_URL)) {
-            error_log('base64Url attack ' . json_encode($_SERVER));
+            error_log('base64Url attack ' . jsonEncodeForLog($_SERVER));
             exit;
         }
         // Defense in depth only: the consumers pass the URL as a single argument (argument lists
         // or escapeshellarg()). '&' is allowed because valid query strings need it.
         if (preg_match('/[`$;|(){}<>\\\\\\n\\r\\0]/', $decodedUrl)) {
-            error_log('base64Url shell injection attempt ' . json_encode($_SERVER));
+            error_log('base64Url shell injection attempt ' . jsonEncodeForLog($_SERVER));
             exit;
         }
     }

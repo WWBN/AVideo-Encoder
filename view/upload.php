@@ -125,7 +125,7 @@ if (isset($_FILES['upl']) && $_FILES['upl']['error'] == 0) {
             $obj->video_id_hash = $response->response->video_id_hash;
         }
         if (empty($obj->videos_id)) {
-            error_log("Upload.php metadata-only bootstrap did not return videos_id response=" . json_encode($response));
+            error_log("Upload.php metadata-only bootstrap did not return videos_id response=" . jsonEncodeForLog($response));
         }
         $e->setReturn_vars(json_encode($obj));
 

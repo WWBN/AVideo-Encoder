@@ -27,6 +27,8 @@ if (!empty($_GET['webSiteRootURL']) && !empty($_GET['user']) && !empty($_GET['pa
 }
 $rows = Encoder::getAllQueue();
 $config = new Configuration();
+// Try the login cookies before any output, so the response can still set or clear them.
+Login::isLogged();
 $streamerURL = Streamer::getStreamerURL();
 
 $config = new Configuration();
@@ -40,7 +42,8 @@ if (empty($_COOKIE['format']) && !empty($_SESSION['format'])) {
 }
 
 $safeLang = htmlspecialchars(strtolower((string) @$_SESSION['lang']), ENT_QUOTES, 'UTF-8');
-// Keep the sign-in choice separate from the authenticated page's script source.
+// The request may prefill the sign-in site, but index.header.php replaces $streamerURL and never uses
+// the request's address for scripts.
 $safeSignInURL = htmlspecialchars((string) $streamerURL, ENT_QUOTES, 'UTF-8');
 $safeRequestUser = htmlspecialchars((string) @$_REQUEST['user'], ENT_QUOTES, 'UTF-8');
 $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UTF-8');
@@ -63,7 +66,7 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                 <div class="navbar-header">
                     <a class="navbar-brand" href="<?php echo $safeStreamerURL; ?>">
                         <?php
-                        if (!empty($_SESSION['login']->siteLogo)) {
+                        if (Login::isLogged() && !empty($_SESSION['login']->siteLogo)) {
                             $safeSiteLogo = htmlspecialchars((string) $_SESSION['login']->siteLogo, ENT_QUOTES, 'UTF-8');
                         ?>
                             <img src="<?php echo $safeSiteLogo; ?>?<?php echo uniqid(); ?>" class="img img-responsive" />
@@ -113,7 +116,9 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
         <?php if ($streamerURL !== '') { ?>
         <script>
             $(document).ready(function() {
-                $('.selectpicker').selectpicker();
+                if (typeof $.fn.selectpicker === 'function') {
+                    $('.selectpicker').selectpicker();
+                }
             });
         </script>
         <?php } ?>
@@ -180,11 +185,14 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                     function showLoginError(message) {
                         modal.hidePleaseWait();
                         <?php if ($streamerURL !== '') { ?>
-                        swal("<?php echo __('Sorry!'); ?>", message, "error");
-                        <?php } else { ?>
+                        // The scripts can come from another site than the one signing in, and that site may be down.
+                        if (typeof swal === 'function') {
+                            swal("<?php echo __('Sorry!'); ?>", message, "error");
+                            return;
+                        }
+                        <?php } ?>
                         $('#loginForm [role="alert"]').remove();
                         $('<div class="alert alert-danger" role="alert"></div>').text(message).prependTo('#loginForm');
-                        <?php } ?>
                     }
                     $('#loginForm').submit(function(evt) {
                         evt.preventDefault();

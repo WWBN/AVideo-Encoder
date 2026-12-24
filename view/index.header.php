@@ -1,8 +1,5 @@
     <?php
-    // canUpload() also attempts cookie login. Check the resulting session before loading any Streamer scripts.
-    if (Login::canUpload() || !empty($_SESSION['login']->isLogged) || !empty($global['forceStreamerSiteURL'])) {
-        $streamerURL = Login::getSessionStreamerURL();
-    }
+    $streamerURL = Login::getAssetsStreamerURL();
     $safeStreamerURL = htmlspecialchars((string) $streamerURL, ENT_QUOTES, 'UTF-8');
     ?>
     <meta charset="utf-8">

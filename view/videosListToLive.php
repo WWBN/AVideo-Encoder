@@ -338,6 +338,12 @@ function __exec($cmd, $async = false)
 function _log($msg)
 {
     global $logFile;
+    // The RTMP address and the HLS folder of the live have the stream key
+    $streamKey = $_SESSION['login']->streamKey ?? '';
+    if (is_string($streamKey) && $streamKey !== '') {
+        $msg = str_replace($streamKey, '***', $msg);
+    }
+    $msg = redactPasswordsForLog($msg);
     error_log("videoListToLive: " . $msg);
     //echo "<hr>" . $msg . "<br>" . PHP_EOL;
     return file_put_contents($logFile, "[" . date("Y-m-d H:i:s") . "] " . $msg . PHP_EOL, FILE_APPEND);

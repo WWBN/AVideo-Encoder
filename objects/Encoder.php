@@ -961,7 +961,7 @@ class Encoder extends ObjectYPT
             $ytdlpError = self::getYtdlpErrorFromFile($progressFile);
             $lastError = $ytdlpError;
             _error_log("getYoutubeDl ERROR strategy {$strategyNum} ({$strategyName}): return_val={$return_val} error={$ytdlpError}");
-            self::setStreamerLog($queue_id, "Strategy {$strategyNum} ({$strategyName}) failed: " . substr($ytdlpError, 0, 200), Encoder::LOG_TYPE_ERROR);
+            self::setStreamerLog($queue_id, "Strategy {$strategyNum} ({$strategyName}) failed: " . substr(redactPasswordsForLog($ytdlpError), 0, 200), Encoder::LOG_TYPE_ERROR);
 
             // Small delay between attempts to avoid rate limiting
             sleep(2);
@@ -3380,7 +3380,7 @@ class Encoder extends ObjectYPT
                 $postFields['video_id_hash'] = $return_vars->video_id_hash;
             }
         } else {
-            _error_log('$return_vars is empty -[' . json_encode($return_vars) . ']- ' . json_encode(debug_backtrace()));
+            _error_log('$return_vars is empty -[' . json_encode($return_vars) . ']- ' . json_encode(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS)));
         }
         $postFields['timezone'] = date_default_timezone_get();
 
@@ -3389,7 +3389,8 @@ class Encoder extends ObjectYPT
         $obj = new stdClass();
         $obj->error = true;
         $obj->target = $target;
-        $obj->postFields = $postFields;
+        // Callers log this object when the request could not be made
+        $obj->postFields = array_diff_key($postFields, ['pass' => true]);
         if (!isset($postFields['video']) && empty($postFields['downloadURL']) && empty($postFields['chunkFile'])) {
             _error_log("sendToStreamer: request is metadata-only and has no direct media source target={$target} encoder_id=" . (!empty($encoder) ? intval($encoder->getId()) : 0));
         }
@@ -3400,7 +3401,9 @@ class Encoder extends ObjectYPT
             if (in_array($_k, ['pass', 'password', 'encodedPass', 'video_id_hash', 'encoderChunkToken', 'return_vars'], true)) {
                 $postFieldsLog[] = $_k . '=[redacted]';
             } else {
-                $postFieldsLog[] = $_k . '=' . (($_v instanceof \CURLFile || in_array($_k, ['video', 'image', 'gifimage', 'webpimage', 'gifimage', 'spectrumimage'])) ? '[BINARY]' : substr((string)$_v, 0, 200));
+                // Truncation can remove the @host needed to recognize a password in a URL.
+                $binary = $_v instanceof \CURLFile || in_array($_k, ['video', 'image', 'gifimage', 'webpimage', 'spectrumimage']);
+                $postFieldsLog[] = $_k . '=' . ($binary ? '[BINARY]' : substr(redactPasswordsForLog((string) $_v), 0, 200));
             }
         }
         _error_log("sendToStreamer: url=$url fields=[" . implode(', ', $postFieldsLog) . "]");
@@ -3427,7 +3430,7 @@ class Encoder extends ObjectYPT
                     curl_setopt($curl, CURLOPT_POSTFIELDS, $postFields);
                 }
             } catch (\Throwable $th) {
-                _error_log("sendToStreamer($target,  " . json_encode($postFields));
+                _error_log("sendToStreamer($target,  " . jsonEncodeForLog($postFields));
             }
             // Only large media transfers (final video/HLS zip, chunked upload, downloadURL
             // fetch, raw video) need the multi-hour ceiling; small calls (thumbnail/gif/webp
@@ -4265,7 +4268,7 @@ class Encoder extends ObjectYPT
         if (!empty($streamers_id)) {
             $accessToken = Streamer::getAccessToken($streamers_id, $OauthFromProvider);
             if (!empty($accessToken)) {
-                _error_log("streamerHasOauth($OauthFromProvider, $streamers_id) accessToken found $accessToken");
+                _error_log("streamerHasOauth($OauthFromProvider, $streamers_id) accessToken found");
                 return $accessToken;
             } else {
                 _error_log("streamerHasOauth($OauthFromProvider, $streamers_id) accessToken not found");
@@ -4723,7 +4726,7 @@ class Encoder extends ObjectYPT
         }
         $target = "objects/aVideoEncoderLog.json.php";
         $postFields = array(
-            'msg' => $msg,
+            'msg' => redactPasswordsForLog($msg), // the Streamer writes it in the log of the video
             'type' => $type,
             'videos_id' => $return_vars->videos_id,
         );
@@ -4748,7 +4751,7 @@ class Encoder extends ObjectYPT
         }
         if (!empty($json)) {
             $obj = $json;
-            error_log("queue: Encoder::sendFile done line=" . __LINE__ . ' ' . json_encode($json));
+            _error_log("queue: Encoder::sendFile done line=" . __LINE__ . ' ' . json_encode($json));
         } else {
             $obj = new stdClass();
         }
@@ -4759,10 +4762,10 @@ class Encoder extends ObjectYPT
         $obj->video_id_hash = '';
         _error_log("Encoder::getVideosId queue_id={$encoder_queue_id} attempting metadata-only bootstrap because videos_id is empty");
         $response = $e->getNewVideosId($obj);
-        error_log("queue: Encoder::getNewVideosId done line=" . __LINE__ . ' ' . json_encode($response));
+        _error_log("queue: Encoder::getNewVideosId done line=" . __LINE__ . ' ' . jsonEncodeForLog($response));
         $obj = self::mergeVideoIdentifiersFromResponse($obj, $response, $e);
         if (empty($obj->videos_id)) {
-            _error_log("Encoder::getVideosId queue_id={$encoder_queue_id} metadata-only bootstrap did not return videos_id response=" . json_encode($response));
+            _error_log("Encoder::getVideosId queue_id={$encoder_queue_id} metadata-only bootstrap did not return videos_id response=" . jsonEncodeForLog($response));
         }
 
         $e->setReturn_vars(json_encode($obj));

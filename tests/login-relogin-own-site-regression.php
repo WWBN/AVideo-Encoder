@@ -24,7 +24,8 @@ class ObjectYPT {
 }
 class Configuration {
     public static $allowedStreamersURL = '';
-    public function getAllowedStreamersURL() { return self::$allowedStreamersURL; }
+    public static $allowlistReads = 0;
+    public function getAllowedStreamersURL() { ++self::$allowlistReads; return self::$allowedStreamersURL; }
     public function getDefaultPriority() { return 6; }
     public function getVersion() { return '8.2'; }
 }
@@ -67,6 +68,7 @@ function url_get_contents($url, $context = '', $timeout = 0) {
     if (is_file($url)) { return file_get_contents($url); }
     $GLOBALS['reloginTestRequests'][] = $url;
     if (isset($GLOBALS['reloginDuringRequest'])) { ($GLOBALS['reloginDuringRequest'])(); }
+    if (($GLOBALS['reloginTestAnswer'] ?? null) === 'no answer') { return ''; }
     if (isset($GLOBALS['reloginTestAnswer'])) { return json_encode($GLOBALS['reloginTestAnswer']); }
     if (strpos($url, 'https://site-a.invalid/') === 0) {
         return json_encode(['isLogged' => true, 'canUpload' => true, 'isAdmin' => false, 'user' => 'alice',
@@ -88,6 +90,9 @@ function resetRelogin() {
     if (property_exists('Login', 'jobLogins')) { // a new worker process
         (new ReflectionProperty('Login', 'jobLogins'))->setValue(null, []);
     }
+    if (property_exists('Login', 'userLoginTried')) { // a new browser request
+        (new ReflectionProperty('Login', 'userLoginTried'))->setValue(null, false);
+    }
     $_SESSION = [];
     $_REQUEST = [];
     $GLOBALS['reloginTestRequests'] = [];
@@ -106,7 +111,17 @@ function startSessionA($resolutions) {
     return clone $_SESSION['login'];
 }
 // The CLI does not keep response headers, so the copy of Login.php calls this instead of setcookie().
-function recordTestCookie($name) { $GLOBALS['reloginTestCookies'][] = $name; }
+function recordTestCookie($name, $value, $expires, $path) {
+    $GLOBALS['reloginTestCookies'][] = $name;
+    $GLOBALS['reloginTestCookieData'][$name] = ['value' => $value, 'expires' => $expires, 'path' => $path];
+}
+// A browser request with the login cookies and no session.
+function startCookieRequest($site, $user = 'bob') {
+    resetRelogin();
+    $GLOBALS['reloginTestCLI'] = false;
+    $GLOBALS['reloginTestCookieData'] = [];
+    $_COOKIE = ['encoder_user' => $user, 'encoder_pass' => 'stored-pass-b', 'encoder_aVideoURL' => $site];
+}
 function expectOnlyLoginTo($site, $case) {
     $requests = $GLOBALS['reloginTestRequests'];
     expectRelogin(count($requests) === 1, "$case: exactly one login request must be sent (got " . count($requests) . ')');
@@ -369,7 +384,83 @@ try {
     startSessionA([240]);
     Login::run('bob', 'stored-pass-b', 'https://site-b.invalid/', true);
     expectRelogin($_SESSION['login']->streamers_id === 2 && isset($_SESSION['login']->PHPSESSID), 'A browser login changes the session');
-    expectRelogin($GLOBALS['reloginTestCookies'] === ['encoder_user', 'encoder_pass', 'aVideoURL'], 'A browser login sets the three login cookies');
+    expectRelogin($GLOBALS['reloginTestCookies'] === ['encoder_user', 'encoder_pass', 'encoder_aVideoURL'], 'A browser login sets the three login cookies');
+    $cookies = $GLOBALS['reloginTestCookieData'];
+    expectRelogin(array_column($cookies, 'value') === ['bob', 'stored-pass-b', 'https://site-b.invalid/'], 'The login cookies keep their values');
+    expectRelogin(count(array_unique(array_column($cookies, 'expires'))) === 1 && $cookies['encoder_user']['expires'] > time() + 86400
+        && array_unique(array_column($cookies, 'path')) === ['/'], 'The login cookies share one lifetime and path');
+
+    // The cookies a login sets are the ones that log the user in again, in the same isLogged() call.
+    startCookieRequest('');
+    $_COOKIE = array_combine(array_keys($cookies), array_column($cookies, 'value'));
+    $limits = array_map('ini_get', ['default_socket_timeout', 'memory_limit', 'max_execution_time']);
+    expectRelogin(Login::isLogged() === true, 'isLogged() returns the result of the cookie login');
+    expectOnlyLoginTo('https://site-b.invalid/', 'Cookies set by the login');
+    expectRelogin(Login::canUpload() && Login::getStreamerId() === 2 && count($GLOBALS['reloginTestRequests']) === 1, 'One cookie login serves the request');
+    expectRelogin(array_map('ini_get', ['default_socket_timeout', 'memory_limit', 'max_execution_time']) === $limits,
+        'The rest of the request keeps its own limits after a cookie login');
+
+    // Logoff clears the three cookies in the browser and in this request.
+    $GLOBALS['reloginTestCookieData'] = [];
+    Login::logoff();
+    foreach (['encoder_user', 'encoder_pass', 'encoder_aVideoURL'] as $name) {
+        $cleared = $GLOBALS['reloginTestCookieData'][$name] ?? null;
+        expectRelogin($cleared === ['value' => '', 'expires' => -1, 'path' => '/'] && !isset($_COOKIE[$name]), "Logoff clears $name");
+    }
+    expectRelogin(!Login::isLogged() && count($GLOBALS['reloginTestRequests']) === 1, 'No cookie login after logoff');
+
+    // A typed password keeps the encoded cookie value. The login token the site returns only goes to the row.
+    startSessionA([240]);
+    $reloginTestAnswer = ['isLogged' => true, 'canUpload' => true, 'isAdmin' => false, 'user' => 'bob',
+        'pass' => '_user_hash_fixture'];
+    foreach ([false, 'false'] as $notEncoded) {
+        Login::run('bob', 'manual-entry', 'https://site-b.invalid/', $notEncoded);
+        expectRelogin($reloginTestCookieData['encoder_pass']['value'] === 'encoded-manual-entry'
+            && ObjectYPT::$rows[2]['pass'] === '_user_hash_fixture', 'A typed password does not put the login token of the site in a cookie');
+    }
+
+    // Only an allowed site gets the cookie credentials.
+    Configuration::$allowedStreamersURL = 'https://site-b.invalid/';
+    startCookieRequest('https://site-b.invalid/');
+    expectRelogin(Login::isLogged() === true, 'A cookie site in the allowlist logs in');
+    startCookieRequest('https://site-a.invalid/', 'alice');
+    Configuration::$allowlistReads = 0;
+    expectRelogin(Login::isLogged() === false && !isset($_SESSION['login']) && $GLOBALS['reloginTestRequests'] === [],
+        'A cookie site outside the allowlist gets no request');
+    expectRelogin(!Login::canUpload() && Configuration::$allowlistReads === 1,
+        'Repeated permission checks validate a rejected cookie site only once per request');
+    expectRelogin($_COOKIE === [] && count($GLOBALS['reloginTestCookies']) === 3, 'Cookies for a disallowed site are cleared');
+    Configuration::$allowedStreamersURL = '';
+    startCookieRequest('https://unverified.invalid/');
+    expectRelogin(!Login::isLogged() && !Login::canUpload() && count($GLOBALS['reloginTestRequests']) === 1
+        && $_COOKIE === [] && count($GLOBALS['reloginTestCookies']) === 3, 'A failed site verification clears the cookies');
+    foreach (['encoder_user', 'encoder_pass', 'encoder_aVideoURL'] as $field) {
+        startCookieRequest('https://site-b.invalid/');
+        $_COOKIE[$field] = ['invalid'];
+        expectRelogin(!Login::isLogged() && $_COOKIE === [] && $GLOBALS['reloginTestRequests'] === [],
+            "A malformed $field is cleared without a login request");
+    }
+    startCookieRequest('https://site-b.invalid/');
+    $_COOKIE['aVideoURL'] = $_COOKIE['encoder_aVideoURL'];
+    unset($_COOKIE['encoder_aVideoURL']);
+    expectRelogin(Login::isLogged() === false && $GLOBALS['reloginTestRequests'] === [], 'The old aVideoURL cookie is not used');
+
+    // A refused cookie login is not repeated: the site counts the failures and would block the account.
+    startCookieRequest('https://site-b.invalid/');
+    $GLOBALS['reloginTestAnswer'] = ['isLogged' => false];
+    expectRelogin(!Login::isLogged() && !Login::canUpload() && count($GLOBALS['reloginTestRequests']) === 1, 'Refused cookies are tried once');
+    expectRelogin($_COOKIE === [] && $GLOBALS['reloginTestCookies'] === ['encoder_user', 'encoder_pass', 'encoder_aVideoURL'], 'Refused cookies are cleared');
+    startCookieRequest('https://site-b.invalid/');
+    $GLOBALS['reloginTestAnswer'] = 'no answer';
+    expectRelogin(!Login::isLogged() && !Login::canUpload() && count($GLOBALS['reloginTestRequests']) === 2, 'An unreachable site is tried in one login only');
+    expectRelogin(count($_COOKIE) === 3 && $GLOBALS['reloginTestCookies'] === [], 'An unreachable site keeps the cookies for later');
+
+    // Credentials sent in the request never fall back to the account of the cookies.
+    startCookieRequest('https://site-b.invalid/');
+    $GLOBALS['reloginTestAnswer'] = ['isLogged' => false];
+    Login::run('alice', 'wrong', 'https://site-a.invalid/', true);
+    $GLOBALS['reloginTestAnswer'] = null;
+    expectRelogin(!Login::canUpload() && count($GLOBALS['reloginTestRequests']) === 1, 'A refused login does not become the cookie account');
 
     // The first permission check can restore a session before the upload page renders.
     resetRelogin();

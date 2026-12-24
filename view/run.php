@@ -14,7 +14,7 @@ require_once $global['systemRootPath'].'objects/Login.php';
 // run.php is dispatched by execRun() using CLI; in that context there is no browser session.
 $isCLI = isCommandLineInterface();
 $canUpload = Login::canUpload();
-error_log('run.php: invoked isCLI=' . ($isCLI ? 'true' : 'false') . ' canUpload=' . ($canUpload ? 'true' : 'false') . ' session=' . session_id());
+error_log('run.php: invoked isCLI=' . ($isCLI ? 'true' : 'false') . ' canUpload=' . ($canUpload ? 'true' : 'false') . ' session=' . (session_id() !== '' ? 'true' : 'false'));
 
 if (!$isCLI && !$canUpload) {
     error_log('run.php: permission denied');
@@ -24,8 +24,7 @@ if (!$isCLI && !$canUpload) {
 }
 //error_log("Run Executed");
 $e = Encoder::run();
-$safeResult = is_object($e) ? json_encode($e) : var_export($e, true);
-error_log('run.php: Encoder::run result=' . $safeResult);
+error_log('run.php: Encoder::run result=' . jsonEncodeForLog($e));
 $resp = json_encode($e);
 echo $resp;
 if (!empty($global['mysqli'])) {

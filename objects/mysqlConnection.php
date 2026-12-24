@@ -36,8 +36,14 @@ if (!function_exists('_mysql_new_connection')) {
     /**
      * Opens a database connection like new mysqli(), over SSL/TLS when $global['mysqlSSL'] is set.
      */
-    function _mysql_new_connection($host, $user, $pass, $database = '', $port = null)
-    {
+    function _mysql_new_connection(
+        $host,
+        $user,
+        #[\SensitiveParameter]
+        $pass,
+        $database = '',
+        $port = null
+    ) {
         global $global;
         $ssl = getMySQLSSLConnectionSettings($global['mysqlSSL'] ?? false);
         if (empty($ssl)) {

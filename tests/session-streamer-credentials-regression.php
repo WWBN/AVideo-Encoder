@@ -11,7 +11,11 @@ namespace {
         public function __construct($id) {}
     }
     class Encoder { public static function getAllQueue() { return []; } }
-    class Configuration { public function getAutodelete() { return false; } }
+    class Configuration {
+        public static $allowedStreamersURL = '';
+        public function getAutodelete() { return false; }
+        public function getAllowedStreamersURL() { return self::$allowedStreamersURL; }
+    }
     class Format { public static function getAvailableResolutionsInfoForUser($id) { return []; } }
     function getCSSAnimationClassAndStyle($name) { return ''; }
     function fixAdvancedCustom(&$settings) {}
@@ -242,16 +246,60 @@ namespace {
 
         // No session at all.
         setSessionSite(null, $siteB);
-        expectSessionSite(strpos(renderView('view/index.header.php'), 'src="' . $siteB . 'view/js/script.js"') !== false,
-            'The signed-out sign-in page keeps the selected Streamer');
-        expectSessionSite(strpos(renderIndex(), 'value="' . $siteB . '" required') !== false, 'Sign-in offers the selected site');
+        // The password is typed on the sign-in page: the request only prefills the site field.
+        $unsafeSite = $siteB . '"><script src="https://b.invalid/x.js"></script>';
+        foreach ([
+            ['forceStreamerSiteURL', 'https://forced.invalid', "$siteA\nhttps://c.invalid/", 'https://forced.invalid/'],
+            ['the first allowed site', '', "\r\n https://a.invalid/sub \r\nhttps://c.invalid/", $siteA],
+            ['an empty allowlist', '', '', ''],
+            ['a first entry without a scheme', '', "a.invalid/sub/\nhttps://c.invalid/", ''],
+        ] as list($case, $forced, $allowed, $expectedSite)) {
+            Configuration::$allowedStreamersURL = $allowed;
+            foreach ([$siteB, $unsafeSite] as $requestSite) {
+                setSessionSite(null, $requestSite, $forced);
+                $_GET = ['webSiteRootURL' => $requestSite, 'user' => 'alice'];
+                $signIn = renderIndex();
+                $_GET = [];
+                $field = $forced !== '' ? $forced : htmlspecialchars(substr($requestSite, -1) === '/' ? $requestSite : $requestSite . '/', ENT_QUOTES, 'UTF-8');
+                expectSessionSite(strpos($signIn, 'id="loginForm"') !== false && strpos($signIn, 'value="' . $field . '" required') !== false,
+                    "Sign-in with $case prefills the encoded site");
+                expectSessionSite(!preg_match('~(?:src|href|action|content)\s*=\s*["\'][^"\'>]*b\.invalid~i', $signIn)
+                    && !preg_match('~(?:url:|webSiteRootURL =)\s*["\'][^"\']*b\.invalid~', $signIn), "Sign-in with $case loads nothing from the request site");
+                expectSessionSite(strpos($signIn, 'https://encoder.invalid/node_modules/jquery/dist/jquery.min.js') !== false,
+                    "Sign-in with $case keeps the Encoder's own jQuery");
+                expectSessionSite(strpos($signIn, 'var webSiteRootURL = ' . json_encode($expectedSite, JSON_HEX_TAG)) !== false,
+                    "Sign-in with $case uses the configured address in its JavaScript");
+                preg_match_all('~(?:src|href)="(https?://[^"]*)"~', $signIn, $assets);
+                $streamerAssets = array_values(array_filter($assets[1], static function ($url) { return strpos($url, 'https://encoder.invalid/') !== 0; }));
+                expectSessionSite($expectedSite === '' ? $streamerAssets === []
+                    : in_array($expectedSite . 'view/js/script.js', $streamerAssets, true)
+                        && count(preg_grep('~^' . preg_quote($expectedSite, '~') . '~', $streamerAssets)) === count($streamerAssets),
+                    "Sign-in with $case loads the Streamer assets only from the configured address");
+                expectSessionSite((strpos($signIn, 'swal(') !== false) === ($expectedSite !== '') && strpos($signIn, 'role="alert"') !== false,
+                    "Sign-in with $case can show a login error, also when the Streamer assets do not load");
+            }
+        }
+        // A refused login leaves a session that is not logged in; its site is not trusted either.
+        Configuration::$allowedStreamersURL = $siteA;
+        setSessionSite($siteB, $siteB);
+        $_SESSION['login']->isLogged = $_SESSION['login']->canUpload = false;
+        expectSessionSite(strpos(renderView('view/index.header.php'), 'b.invalid') === false, 'A refused login does not choose the script site');
+        $_SESSION['login']->siteLogo = $siteB . 'view/img/logo.png';
+        $signIn = renderIndex();
+        expectSessionSite(strpos($signIn, 'src="' . $siteB . 'view/img/logo.png') === false
+            && strpos($signIn, 'value="' . $siteB . '" required') !== false, 'A refused login cannot supply the sign-in logo');
+        Configuration::$allowedStreamersURL = '';
+        setSessionSite(null, $siteB);
         list($grant, $urls) = requestedLoginCodeURLs();
         expectSessionSite($grant === false && $urls === [], 'No session sends nothing');
         expectSessionSite(strpos(renderView('view/streamerResources/videosId.php'), 'videos.json.php') === false, 'No session renders no autocomplete');
 
         setSessionSite($siteA, $siteB);
         $_SESSION['login']->canUpload = false;
+        $_SESSION['login']->siteLogo = $siteA . 'view/img/logo.png';
         $signIn = renderIndex();
+        expectSessionSite(strpos($signIn, 'src="' . $siteA . 'view/img/logo.png?') !== false,
+            'An authenticated non-uploader keeps the session logo');
         expectSessionSite(strpos($signIn, 'swal(') !== false, 'The sign-in form keeps Streamer dialogs when available');
         expectSessionSite(strpos($signIn, 'src="' . $siteA . 'view/js/script.js"') !== false
             && strpos($signIn, 'value="' . $siteB . '" required') !== false,

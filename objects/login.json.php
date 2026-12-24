@@ -10,12 +10,12 @@ if (empty($_POST['user']) || empty($_POST['pass'])) {
     die(json_encode($object));
 }
 if (empty(getExternalHttpUrlForShell($_POST['siteURL'], 'objects/login.json.php siteURL'))) {
-    error_log('login.json: blocked by URL safety validation siteURL=(' . $_POST['siteURL'] . ') allowPrivateNetworkURLs=' . (!empty($global['allowPrivateNetworkURLs']) ? 'true' : 'false'));
+    _error_log('login.json: blocked by URL safety validation siteURL=(' . $_POST['siteURL'] . ') allowPrivateNetworkURLs=' . (!empty($global['allowPrivateNetworkURLs']) ? 'true' : 'false'));
     $object->error = 'Invalid streamer site URL';
     die(json_encode($object));
 }
 if (!Streamer::isURLAllowed($_POST['siteURL'])) {
-    error_log('login.json: blocked by Streamer::isURLAllowed siteURL=(' . $_POST['siteURL'] . ')');
+    _error_log('login.json: blocked by Streamer::isURLAllowed siteURL=(' . $_POST['siteURL'] . ')');
     $object->error = 'This streamer site is not allowed';
     die(json_encode($object));
 }

@@ -25,6 +25,9 @@ if (!class_exists('Login')) {
         // Successful job logins made by this process, per streamers_id
         private static $jobLogins = array();
 
+        // This request already logged a user in (or tried to), so do not try the login cookies
+        private static $userLoginTried = false;
+
         static function run(
             $user,
             #[\SensitiveParameter]
@@ -32,6 +35,7 @@ if (!class_exists('Login')) {
             $aVideoURL,
             $encodedPass = false
         ) {
+            self::$userLoginTried = true;
             // Only for a login request: a worker keeps its own limits while it encodes
             ini_set('memory_limit', '50M');
             ini_set('max_execution_time', 10);
@@ -42,7 +46,7 @@ if (!class_exists('Login')) {
             _session_start();
             $object->PHPSESSID = session_id(); // to allow cross domain logins
             $_SESSION['login'] = $object;
-            error_log("Login:: done session_id = " . session_id() . " session_login ");
+            error_log("Login:: done session_login ");
         }
 
         /**
@@ -62,7 +66,7 @@ if (!class_exists('Login')) {
             $aVideoURL = self::modifyUrl($aVideoURL);
 
             if (empty(getExternalHttpUrlForShell($aVideoURL, 'Login::run'))) {
-                error_log("Login::run blocked by URL safety validation. URL=({$aVideoURL}) allowPrivateNetworkURLs=" . (!empty($global['allowPrivateNetworkURLs']) ? 'true' : 'false'));
+                _error_log("Login::run blocked by URL safety validation. URL=({$aVideoURL}) allowPrivateNetworkURLs=" . (!empty($global['allowPrivateNetworkURLs']) ? 'true' : 'false'));
                 $object = new stdClass();
                 $object->streamer = false;
                 $object->streamers_id = 0;
@@ -87,7 +91,7 @@ if (!class_exists('Login')) {
                 // Decode HTML entities in username (e.g. &oacute; -> ó) to handle
                 // special characters sent from remote AVideo sites
                 $user = html_entity_decode($user, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                error_log("Login::run ($user, ***, $aVideoURL, $encodedPass)");
+                _error_log("Login::run ($user, ***, $aVideoURL, $encodedPass)");
                 global $global;
                 $agent = getSelfUserAgent();
                 $aVideoURL = trim($aVideoURL);
@@ -146,8 +150,8 @@ if (!class_exists('Login')) {
                     $object->categories = array();
                     $object->userGroups = array();
                     error_log("Login::run Error on Login context");
-                    error_log($url);
-                    //error_log($result);
+                    // Never log $url: it has the password
+                    _error_log("Login::run no answer from {$aVideoURL}login?user=" . urlencode($user) . '&pass=***');
                 } else {
                     $result = remove_utf8_bom($result);
                     $object = json_decode($result);
@@ -185,7 +189,7 @@ if (!class_exists('Login')) {
                                     error_log("Error on Login not verified");
                                     return false;
                                 }
-                                error_log("Verification unavailable; allowing login for {$aVideoURL}: {$verificationMessage}");
+                                _error_log("Verification unavailable; allowing login for {$aVideoURL}: {$verificationMessage}");
                             }
 
                             if (!$isUserLogin) {
@@ -212,7 +216,7 @@ if (!class_exists('Login')) {
                                 $cookieLife = time() + 3600 * 24 * 2; // 2 day
                                 setcookie("encoder_user", $user, $cookieLife, "/");
                                 setcookie("encoder_pass", $pass, $cookieLife, "/");
-                                setcookie("aVideoURL", $aVideoURL, $cookieLife, "/");
+                                setcookie("encoder_aVideoURL", $aVideoURL, $cookieLife, "/");
                             } else {
                                 error_log("Login::run skip setcookie (cli=" . (isCommandLineInterface() ? 'true' : 'false') . ", headers_sent=" . (headers_sent() ? 'true' : 'false') . ")");
                             }
@@ -220,7 +224,8 @@ if (!class_exists('Login')) {
                         }
                     } else {
                         $object = new stdClass();
-                        error_log("Encoder Login Error: " . json_error()." $result");
+                        // Do not log the answer: it may have the login URL or a password
+                        _error_log("Encoder Login Error: " . json_error() . " {$aVideoURL} answered " . strlen($result) . " bytes that are not a login object");
                     }
                 }
                 if (empty($object->streamers_id)) {
@@ -238,26 +243,64 @@ if (!class_exists('Login')) {
         }
 
         static function logoff() {
-            error_log("logoff:: done session_id = " . session_id());
+            error_log("logoff:: done");
             unset($_SESSION['login']);
+            self::clearLoginCookies();
+        }
+
+        private static function clearLoginCookies() {
             if (!isCommandLineInterface() && !headers_sent()) {
                 setcookie('encoder_user', '', -1, "/");
                 setcookie('encoder_pass', '', -1, "/");
+                setcookie('encoder_aVideoURL', '', -1, "/");
             }
             unset($_COOKIE['encoder_user']);
             unset($_COOKIE['encoder_pass']);
+            unset($_COOKIE['encoder_aVideoURL']);
+        }
+
+        /**
+         * Log in with the cookies of an earlier login, at most once per request.
+         */
+        private static function loginFromCookies() {
+            // run() and Streamer::verify() set short limits for a login request, but this request goes on
+            // (it can be an upload). Do not hold it for long either when the site does not answer.
+            $limits = array();
+            foreach (array('memory_limit', 'max_execution_time', 'default_socket_timeout') as $name) {
+                $limits[$name] = ini_get($name);
+            }
+            ini_set('default_socket_timeout', 10);
+            try {
+                $result = Login::run($_COOKIE['encoder_user'], $_COOKIE['encoder_pass'], $_COOKIE['encoder_aVideoURL'], true);
+            } finally {
+                foreach ($limits as $name => $value) {
+                    ini_set($name, $value);
+                }
+            }
+            $isLogged = !empty($_SESSION['login']->isLogged);
+            if ($result === false || (!$isLogged && !empty($_SESSION['login']->streamer))) {
+                // The site refused them. Repeating it on each request would block the account there.
+                self::clearLoginCookies();
+            }
+            return $isLogged;
         }
 
         static function isLogged() {
             global $global;
             $isLogged = !empty($_SESSION['login']->isLogged);
-            if (!$isLogged && !empty($_COOKIE['encoder_user']) && !empty($_COOKIE['encoder_pass']) && !empty($_COOKIE['encoder_aVideoURL'])) {
+            if (!$isLogged && !self::$userLoginTried && !empty($_COOKIE['encoder_user']) && !empty($_COOKIE['encoder_pass']) && !empty($_COOKIE['encoder_aVideoURL'])) {
+                self::$userLoginTried = true;
+                if (!is_string($_COOKIE['encoder_user']) || !is_string($_COOKIE['encoder_pass']) || !is_string($_COOKIE['encoder_aVideoURL'])) {
+                    self::clearLoginCookies();
+                    return false;
+                }
                 if (!Streamer::isURLAllowed($_COOKIE['encoder_aVideoURL']) || empty(getExternalHttpUrlForShell($_COOKIE['encoder_aVideoURL'], 'Login::isLogged cookie URL'))) {
-                    error_log("Login::isLogged blocked cookie auto-login by URL validation. URL=(" . $_COOKIE['encoder_aVideoURL'] . ") allowPrivateNetworkURLs=" . (!empty($global['allowPrivateNetworkURLs']) ? 'true' : 'false'));
+                    _error_log("Login::isLogged blocked cookie auto-login by URL validation. URL=(" . $_COOKIE['encoder_aVideoURL'] . ") allowPrivateNetworkURLs=" . (!empty($global['allowPrivateNetworkURLs']) ? 'true' : 'false'));
+                    self::clearLoginCookies();
                     return false;
                 }
                 error_log("isLogged: Login::run");
-                Login::run($_COOKIE['encoder_user'], $_COOKIE['encoder_pass'], $_COOKIE['encoder_aVideoURL'], true);
+                $isLogged = self::loginFromCookies();
             } else if (!$isLogged && !empty($_SESSION['login'])) {
                 error_log("isLogged: false ");
             }
@@ -326,6 +369,19 @@ if (!class_exists('Login')) {
             $site = !empty($global['forceStreamerSiteURL']) ? $global['forceStreamerSiteURL'] : ($_SESSION['login']->streamer ?? '');
             $site = is_string($site) ? trim($site) : '';
             return !empty($site) ? addLastSlash($site) : '';
+        }
+
+        /**
+         * The site whose scripts and styles a page loads, or an empty string. The password is typed
+         * on the sign-in page, so without a session it is a configured address, never the request's.
+         */
+        static function getAssetsStreamerURL() {
+            global $global;
+            // canUpload() also tries the login cookies
+            if (self::canUpload() || self::isLogged() || !empty($global['forceStreamerSiteURL'])) {
+                return self::getSessionStreamerURL();
+            }
+            return Streamer::getFirstAllowedURL();
         }
 
         /**
@@ -452,7 +508,7 @@ if (!class_exists('Login')) {
                 $streamerURL = $streamer->getSiteURL();
 
                 if (empty($user) || empty($pass) || empty($streamerURL)) {
-                    _error_log("Login::retryLoginWithDatabaseCredentials - Missing credentials: user=$user, pass=" . (empty($pass) ? 'empty' : 'set') . ", url=$streamerURL");
+                    _error_log("Login::retryLoginWithDatabaseCredentials - Missing credentials: user=$user, password is " . (empty($pass) ? 'empty' : 'set') . ", url=$streamerURL");
                     return false;
                 }
 

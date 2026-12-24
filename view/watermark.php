@@ -172,7 +172,7 @@ if (!isRunning($outputPath)) {
         //$ffmpeg = "ffmpeg -i \"$input\" -c copy -bsf:a aac_adtstoasc {$localFilePath} ";
         $ffmpeg = "ffmpeg -i {$inputEscaped} {$downloadCodec} -f hls -hls_time {$hls_time} -hls_list_size 0  -hls_playlist_type vod {$localFileDownload_HLS} ";
 
-        error_log("Watermark: download video $ffmpeg");
+        error_log(redactPasswordsForLog("Watermark: download video $ffmpeg"));
 
         //var_dump($ffmpeg);exit;
 
@@ -423,7 +423,7 @@ function __exec($cmd, $async = false) {
     if (!$async) {
         exec($cmd . " 2>&1", $output, $return_val);
         if ($return_val !== 0) {
-            error_log("Watermark: exec {$cmd} " . PHP_EOL . json_encode($output));
+            error_log(redactPasswordsForLog("Watermark: exec {$cmd} ") . PHP_EOL . jsonEncodeForLog($output));
             return false;
         }
         return true;

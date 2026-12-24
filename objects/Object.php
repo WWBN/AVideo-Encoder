@@ -210,7 +210,7 @@ abstract class ObjectYPT implements ObjectInterface
             // so SQL errors (e.g. "Data too long for column") must be caught here or they fatal the whole request.
             $insert_row = $global['mysqli']->query($sql);
         } catch (\mysqli_sql_exception $e) {
-            error_log($sql . ' Error : (' . $e->getCode() . ') ' . $e->getMessage());
+            error_log($this->redactCredentialsInSQL($sql) . ' Error : (' . $e->getCode() . ') ' . $e->getMessage());
             return false;
         }
 
@@ -222,9 +222,22 @@ abstract class ObjectYPT implements ObjectInterface
             }
             return $id;
         } else {
-            error_log($sql . ' Error : (' . $global['mysqli']->errno . ') ' . $global['mysqli']->error);
+            error_log($this->redactCredentialsInSQL($sql) . ' Error : (' . $global['mysqli']->errno . ') ' . $global['mysqli']->error);
             return false;
         }
+    }
+
+    // The streamers table keeps the encoded password (pass) and the OAuth tokens (json). The queue table keeps
+    // import addresses and the video hash.
+    private function redactCredentialsInSQL($sql)
+    {
+        global $global;
+        foreach (['pass', 'json'] as $field) {
+            if (isset($this->$field) && is_string($this->$field) && $this->$field !== '') {
+                $sql = str_replace("'" . $global['mysqli']->real_escape_string($this->$field) . "'", "'***'", $sql);
+            }
+        }
+        return redactPasswordsForLog($sql);
     }
 
     private function getAllFields()

@@ -85,7 +85,7 @@ if (empty($_REQUEST['videoURL'])) {
                         $obj = (object)['error' => true, 'msg' => "FTP download failed: " . $e->getMessage()];
                     }
                 } else {
-                    error_log("youtubeDl.json: Adding video with URL: " . $_REQUEST['videoURL']);
+                    error_log("youtubeDl.json: Adding video with URL: " . redactPasswordsForLog($_REQUEST['videoURL']));
                     $obj = addVideo($_REQUEST['videoURL'], $streamers_id, @$_REQUEST['videoTitle']);
                 }
             }
@@ -102,13 +102,13 @@ if (isset($_REQUEST['videoTitle'])) {
 if (!isset($_REQUEST['videoDownloadedLink']) || empty($_REQUEST['videoDownloadedLink'])) {
     error_log("youtubeDl.json: videoDownloadedLink is missing or empty in \$_REQUEST");
 } else {
-    error_log("youtubeDl.json: videoDownloadedLink provided: " . $_REQUEST['videoDownloadedLink']);
+    error_log("youtubeDl.json: videoDownloadedLink provided: " . redactPasswordsForLog($_REQUEST['videoDownloadedLink']));
 }
 
 // Ensure $obj is populated before sending the response
 if (empty((array)$obj)) {
     error_log("youtubeDl.json: Object is empty after processing. Debugging...");
-    error_log("youtubeDl.json: videoURL: " . $_REQUEST['videoURL'] . ", videoTitle: " . $_REQUEST['videoTitle']);
+    error_log("youtubeDl.json: videoURL: " . redactPasswordsForLog($_REQUEST['videoURL']) . ", videoTitle: " . $_REQUEST['videoTitle']);
     $obj = (object)['error' => true, 'msg' => "An unknown error occurred"];
 }
 
@@ -127,7 +127,7 @@ if (empty($doNotDie)) {
         error_log("youtubeDl.json: JSON encoding error - {$jsonError}");
         $resp = json_encode(["error" => true, "msg" => "JSON encoding failed", "details" => $jsonError]);
     } else {
-        error_log("youtubeDl.json: Sending response " . $resp);
+        error_log("youtubeDl.json: Sending response " . redactPasswordsForLog($resp));
     }
     echo $resp;
     exit;

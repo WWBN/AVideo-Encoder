@@ -92,7 +92,7 @@ testTime(__LINE__);
 $httpReferer = isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : null;
 if (!is_readable($destination)) {
     echo url_get_contents($destinationTmpFile);
-    error_log("getImage {$httpReferer} Destination get Temp Image from {$url} {$_GET['format']}: {$destinationTmpFile}");
+    error_log(redactPasswordsForLog("getImage {$httpReferer} Destination get Temp Image from {$url} {$_GET['format']}: {$destinationTmpFile}"));
 } else {
     // flush old image then encode
     echo url_get_contents($destination);

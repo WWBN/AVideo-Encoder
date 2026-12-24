@@ -614,7 +614,7 @@ function decideFormatOrder()
     if (!empty($_GET['webm']) && empty($_REQUEST['webm'])) {
         $_REQUEST['webm'] = $_GET['webm'];
     }
-    error_log("decideFormatOrder: " . json_encode($_REQUEST));
+    error_log("decideFormatOrder: " . jsonEncodeForLog($_REQUEST));
     if (!empty($_REQUEST['inputAutoHLS']) && strtolower($_REQUEST['inputAutoHLS']) !== "false") {
         error_log("decideFormatOrder: auto HLS");
         $_SESSION['format'] = 'inputAutoHLS';
@@ -1363,7 +1363,8 @@ function _session_start(array $options = array())
             return session_start($options);
         }
     } catch (Exception $exc) {
-        error_log("_session_start: " . $exc->getTraceAsString());
+        // The trace arguments can have a password
+        error_log("_session_start: " . $exc->getMessage() . ' ' . json_encode(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS)));
         return false;
     }
 }
@@ -1471,22 +1472,22 @@ function execAsync($command)
 
     if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
         if ($isRunCommand) {
-            error_log('execAsync run.php command: ' . $command);
+            error_log('execAsync run.php command: ' . redactPasswordsForLog($command));
         } else {
-            error_log($command);
+            error_log(redactPasswordsForLog($command));
         }
         $pid = exec($command, $output, $retval);
         if ($isRunCommand) {
-            error_log('execAsync run.php result: retval=' . $retval . ' output=' . json_encode($output));
+            error_log('execAsync run.php result: retval=' . $retval . ' output=' . jsonEncodeForLog($output));
         } else {
-            error_log('execAsync: ' . json_encode($output) . ' ' . $retval);
+            error_log('execAsync: ' . jsonEncodeForLog($output) . ' ' . $retval);
         }
     } else {
         $newCmd = "nohup " . $command . " > /dev/null 2>&1 & echo $!;";
         if ($log) {
-            error_log('execAsync start: ' . $newCmd);
+            error_log('execAsync start: ' . redactPasswordsForLog($newCmd));
         } elseif ($isRunCommand) {
-            error_log('execAsync run.php start: ' . $newCmd);
+            error_log('execAsync run.php start: ' . redactPasswordsForLog($newCmd));
         }
         $pid = shell_exec($newCmd);
         if ($log) {
@@ -1567,7 +1568,7 @@ function execArgvAsync(array $argv)
 // An argument list as one escaped string, only for log messages.
 function argvToLogString(array $argv)
 {
-    return implode(' ', array_map('escapeshellarg', array_map('strval', $argv)));
+    return implode(' ', array_map('escapeshellarg', array_map('redactPasswordsForLog', array_map('strval', $argv))));
 }
 
 /**
@@ -1621,7 +1622,7 @@ function execRun()
     $cmd = "{$php} {$global['systemRootPath']}view/run.php";
     error_log('execRun: dispatching command=' . $cmd);
     $result = execAsync($cmd);
-    error_log('execRun: dispatch result=' . json_encode($result));
+    error_log('execRun: dispatch result=' . jsonEncodeForLog($result));
     return $result;
 }
 
@@ -2048,12 +2049,104 @@ function removeKeyFromData($data, $keyToRemove)
 }
 
 
+/**
+ * Copy of a text, request, $_SERVER or field list to write in a log, without credentials: passwords, tokens,
+ * API secrets, signatures, video hashes and session ids. In arrays they are found by the field name; in
+ * a text, as name=value, JSON fields, an Authorization header or the password of an address (ftp://user:pass@host).
+ */
+function redactPasswordsForLog(
+    #[\SensitiveParameter]
+    $data,
+    $depth = 0,
+    array $ancestors = [],
+    int &$remaining = 16 * 1024 * 1024
+) {
+    // Bound recursive structures and avoid writing through references in the original request.
+    if ($depth > 64) {
+        return '***';
+    }
+    // Exclude diagnostic names such as bypass, passThrough, tokenCount and signatureAlgorithm.
+    // Encoder and Streamer session cookies are named after an MD5.
+    $names = '(?!\bpassed\b|(?<=\bby)pass(?:VideoFileHasErrors)?\b)pass(?!through\b)|token(?!count\b)|secret|signature(?!algorithm\b)'
+        . '|api_?key|video_id_hash|stream_?key|session_id|PHPSESSID|(?<![0-9a-z])(?:encoder)?[0-9a-f]{32}(?==|%(?:25)?3D|$)';
+    if (is_string($data)) {
+        if (!str_contains($data, '=') && !str_contains($data, ':') && !str_contains($data, '%')) {
+            return $data;
+        }
+        // Keep the time linear, because a request can log a very long text: read each word and each run of
+        // backslashes only once.
+        $field = '(?>\w*?(?:' . $names . ')\w*+)';
+        $endOfJSONValue = '\\\\*"\s*[,}\]:]';
+        $endOfParameter = $endOfJSONValue . '|["\x27](?=\s|$)';
+        // Consume plain runs together so long values do not exhaust PCRE limits. Check delimiters separately.
+        $valueChar = '(?:[^&\s\\\\%"\x27]++|\\\\++|[%"\x27])';
+        // Match strings at the key's escaping level, including JSON inside another JSON string (255 is 8 levels).
+        $jsonKey = '(\\\\{0,255}+)"(' . $field . ')\1"(\s*:\s*)';
+        $jsonChar = '(?:[^"\\\\]++|\1\\\\\1[\\\\"]|(?!\1").)';
+        // Consume a whole list or object, ignoring brackets inside quoted strings. One that is not closed goes to
+        // the end of the text: a failed match would leave it unmasked and read the rest again for each level.
+        $collection = '(?<group>[\[{](?:[^\[\]{}"\\\\]++|\1"' . $jsonChar . '*+(?:\1"|\z)|(?&group)|["\\\\])*+(?:[\]}]|\z))';
+        $number = '-?\d+(?:\.\d+)?(?:e[+-]?\d+)?';
+        $redacted = preg_replace([
+            '/' . $jsonKey . '\1"' . $jsonChar . '++/is',
+            '/' . $jsonKey . '(?:' . $number . '(?=\s*[,}])|' . $collection . ')/is',
+            // Consume long runs in one step, stopping at possible JSON delimiters or userinfo separators.
+            '~(/\\\\*/[^\s/?#:@"]*:)(?!\d+(?:[\s/?#"\'\\\\]|$))(?:[^/?#\r\n"\\\\@]++|@|(?!' . $endOfJSONValue . ')(?:"|\\\\++))*@~i',
+            '~(%2F%2F(?:[^%&\s]++|%(?!2F|3A|40|3F|23))*+%3A)(?:[^%&\s]++|%(?!2F|3F|23))*%40~i',
+            '/(Authorization["\\\\]*\s*:\s*["\\\\]*(?:Bearer|Basic)\s+)[^\s\'"\\\\]+/i',
+            // name=value. The RTMP address of a live has the encoded password in ?p=
+            '/(?<!\w)((?:(?=\w++=)' . $field . '|(?<=\?)p)=)(?!\[redacted\])(?:(?!' . $endOfParameter . ')' . $valueChar . ')++/i',
+            // An encoded ampersand belongs to the value unless the whole query is encoded.
+            // Match the same encoding level on both delimiters, including a URL inside a redirect.
+            '/(?<!\w)(?=\w++%(?:25)?3D)(' . $field . '(%(?:25)?)3D)(?:(?!\g{2}26|' . $endOfParameter . ')' . $valueChar . ')++/i',
+        ], ['$1"$2$1"$3$1"***', '$1"$2$1"$3$1"***$1"', '$1***@', '$1***%40', '$1***', '$1***', '$1***'], $data);
+        return $redacted ?? '*** (this text could not be redacted)';
+    }
+    if (is_object($data)) {
+        $data = get_object_vars($data);
+    }
+    if (is_array($data)) {
+        // Shared subtrees can expand exponentially without a cycle. Limit the work per structured
+        // message, charging 256 bytes per entry plus string lengths. Plain log lines have no size cap.
+        $copy = [];
+        foreach ($data as $key => $value) {
+            $remaining -= 256 + strlen((string) $key) + (is_string($value) ? strlen($value) : 0);
+            if ($remaining < 0) {
+                return '*** (log structure too large)';
+            }
+            // PHP splits the query string into argv
+            $isSecret = preg_match('/' . $names . '|^PHP_AUTH_PW$|AUTHORIZATION$|^argv$/i', (string) $key);
+            // Depth alone still expands branching cycles exponentially. Track only the current path.
+            $id = is_object($value) ? spl_object_id($value) : null;
+            if (is_array($value)) {
+                $id = ReflectionReference::fromArrayElement($data, $key)?->getId();
+            }
+            // Mask the field on a match or a PCRE error.
+            if ($isSecret !== 0 || ($id !== null && isset($ancestors[$id]))) {
+                $copy[$key] = '***';
+                continue;
+            }
+            $path = $ancestors;
+            if ($id !== null) {
+                $path[$id] = true;
+            }
+            $copy[$key] = redactPasswordsForLog($value, $depth + 1, $path, $remaining);
+        }
+        return $copy;
+    }
+    return $data;
+}
+
+// A non-UTF-8 field or a resource must not discard the other diagnostics.
+function jsonEncodeForLog(#[\SensitiveParameter] $data)
+{
+    return json_encode(redactPasswordsForLog($data), JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+}
+
 function _error_log($message)
 {
     global $global;
-    if (!is_string($message)) {
-        $message = json_encode($message);
-    }
+    $message = is_string($message) ? redactPasswordsForLog($message) : jsonEncodeForLog($message);
     $str = '['.date('Y-m-d H:i:s').'] '.$message;
 
     if (file_exists($global['docker_vars'])) {
@@ -2099,7 +2192,7 @@ function addVideo($link, $streamers_id, $title = "") {
             $obj->text = sprintf("We could not get the title of your video (%s) go to %s to fix it", $link, "<a href='https://github.com/WWBN/AVideo/wiki/youtube-dl-failed-to-extract-signature' class='btn btn-xm btn-default'>Update your Youtube-DL</a>");
         }
 
-        error_log("youtubeDl::addVideo We could not get the title ($title) of your video ($link)");
+        _error_log("youtubeDl::addVideo We could not get the title ($title) of your video ($link)");
     } else {
         $obj->type = "success";
         $obj->title = "Congratulations!";

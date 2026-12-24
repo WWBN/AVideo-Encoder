@@ -40,7 +40,7 @@ header("Content-type: image/jpeg");
 $failedFileName = "{$imageFileName}.failed";
 if (!file_exists($imageFileName) && empty($_REQUEST['sync']) && file_exists($failedFileName) && time() - filemtime($failedFileName) < 3600) {
     // the last try could not read the video: answer nothing (not the placeholder) so the Streamer stops waiting
-    error_log("getSpritsFromVideo: last try failed, wait before trying again {$url}");
+    error_log(redactPasswordsForLog("getSpritsFromVideo: last try failed, wait before trying again {$url}"));
 } else if (!file_exists($imageFileName)) {
     // display a dummy image
     if(empty($_REQUEST['sync'])){
@@ -55,7 +55,7 @@ if (!file_exists($imageFileName) && empty($_REQUEST['sync']) && file_exists($fai
     $numberOfTilesEscaped = escapeshellarg($numberOfTiles);
     $baseNameEscaped = escapeshellarg($baseName);
     $command = (getPHP()." \"{$global['systemRootPath']}objects/createSpiritsFromVideo.php\" {$urlEscaped} {$stepEscaped} {$tileWidthEscaped} {$tileHeightEscaped} {$imageFileNameEscaped} {$numberOfTilesEscaped} {$baseNameEscaped}");
-    error_log("getSpritsFromVideo: {$command}");
+    error_log(redactPasswordsForLog("getSpritsFromVideo: {$command}"));
     if(!empty($_REQUEST['sync'])){
         exec($command." 1");
         echo url_get_contents($imageFileName);

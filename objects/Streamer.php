@@ -105,7 +105,7 @@ if (!class_exists('Streamer')) {
             return $streamerURL;
         }
 
-        static function createIfNotExists($user, $pass, $siteURL, $encodedPass = false)
+        static function createIfNotExists($user, #[\SensitiveParameter] $pass, $siteURL, $encodedPass = false)
         {
             error_log("createIfNotExists:: $user");
             if (substr($siteURL, -1) !== '/') {
@@ -134,7 +134,7 @@ if (!class_exists('Streamer')) {
             return $s->save();
         }
 
-        protected function requestAuthentication($credential, $encoded)
+        protected function requestAuthentication(#[\SensitiveParameter] $credential, $encoded)
         {
             return $this->requestSiteJSON('objects/login.json.php', ['user' => $this->getUser(), 'pass' => $credential, 'encodedPass' => $encoded ? 1 : 0]);
         }
@@ -275,38 +275,53 @@ if (!class_exists('Streamer')) {
             $url = $this->getSiteURL();
             $cacheFile = _sys_get_temp_dir() . "/" . md5($url) . "_verify.log";
             $lifetime = 3600; //1 hour
-            error_log("Verification Start {$url}");
+            _error_log("Verification Start {$url}");
             $verifyURL = "";
             if (!file_exists($cacheFile) || (time() > (filemtime($cacheFile) + $lifetime))) {
-                error_log("Verification Creating the Cache {$url}");
+                _error_log("Verification Creating the Cache {$url}");
                 $verifyURL = "https://search.avideo.com/verify.php?url=" . urlencode($url);
                 $result = url_get_contents($verifyURL, '', 5);
                 $bytes = file_put_contents($cacheFile, $result);
                 $json = json_decode($result);
                 if (empty($json)) {
-                    error_log("Verification: error on get result: {$result}");
+                    _error_log("Verification: error on get result: {$result}");
                     if (!unlink($cacheFile)) {
-                        error_log("Verification: could not delete the file: {$cacheFile}");
+                        _error_log("Verification: could not delete the file: {$cacheFile}");
                     }
                     return false;
                 }
             } else {
-                error_log("Verification GetFrom Cache {$url}");
+                _error_log("Verification GetFrom Cache {$url}");
                 $result = url_get_contents($cacheFile);
                 $json = json_decode($result);
                 if (empty($json)) {
-                    error_log("Verification: error on get cached result: {$cacheFile} {$result}");
+                    _error_log("Verification: error on get cached result: {$cacheFile} {$result}");
                     if (unlink($cacheFile)) {
-                        error_log("Verification: try again: {$cacheFile} {$result}");
+                        _error_log("Verification: try again: {$cacheFile} {$result}");
                         return $this->verify();
                     } else {
-                        error_log("Verification: could not delete the file: {$cacheFile} {$result}");
+                        _error_log("Verification: could not delete the file: {$cacheFile} {$result}");
                         return false;
                     }
                 }
             }
-            error_log("Verification Response ($verifyURL): {$result}");
+            _error_log("Verification Response ($verifyURL): {$result}");
             return $json;
+        }
+
+        /**
+         * The first entry of "Allowed Streamers", or an empty string when the list is empty or that
+         * entry is not a http(s) address.
+         */
+        static function getFirstAllowedURL()
+        {
+            $config = new Configuration();
+            $urls = trim((string) $config->getAllowedStreamersURL());
+            $url = trim(preg_split('/\r\n|\r|\n/', $urls)[0]);
+            if (!filter_var($url, FILTER_VALIDATE_URL) || !preg_match('/^https?:\/\//i', $url)) {
+                return '';
+            }
+            return addLastSlash($url);
         }
 
         static function isURLAllowed($siteURL)
@@ -345,7 +360,7 @@ if (!class_exists('Streamer')) {
                     $value = str_replace('https://', '', $value);
                     $value = str_replace('http://', '', $value);
                     //var_dump($siteURL,$value);
-                    error_log("$siteURL == $value");
+                    _error_log("//$siteURL == //$value");
                     if ($siteURL == $value) {
                         $return = true;
                         break;
@@ -407,7 +422,7 @@ if (!class_exists('Streamer')) {
             $this->user = $user;
         }
 
-        function setPass($pass)
+        function setPass(#[\SensitiveParameter] $pass)
         {
             $config = new Configuration();
             if (version_compare($config->getVersion(), '4.0') < 0) {
@@ -494,7 +509,7 @@ if (!class_exists('Streamer')) {
             }
 
             if (empty($response['accessToken'])) {
-                _error_log(json_encode($json));
+                _error_log('revalidateToken: access_token is empty for streamers_id=' . (int) $streamers_id);
                 $response['msg'] = "revalidateToken($streamers_id, $provider) access_token is empty ";
                 return $response;
             }
@@ -542,7 +557,7 @@ if (!class_exists('Streamer')) {
             $json = self::revalidateToken($streamers_id, $provider);
             //var_dump($json);exit;
             if(empty($json['accessToken']["access_token"])){
-                _error_log(json_encode($json));
+                _error_log('getAccessToken: no access token for streamers_id=' . (int) $streamers_id);
                 return false;
             }
             return $json['accessToken']["access_token"];
