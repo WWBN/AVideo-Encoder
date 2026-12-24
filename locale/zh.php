@@ -125,3 +125,4 @@ $t['more sites'] = '更多网站';
 $t['second'] = '秒';
 $t['week'] = '周';
 $t['year'] = '年';
+$t['Check the Streamer Site, then click Sign in.'] = '请确认 Streamer 网站，然后点击“Sign in”。';

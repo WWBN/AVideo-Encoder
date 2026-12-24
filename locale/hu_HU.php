@@ -125,3 +125,4 @@ $t['more sites'] = 'több webhely';
 $t['second'] = 'második';
 $t['week'] = 'hét';
 $t['year'] = 'év';
+$t['Check the Streamer Site, then click Sign in.'] = 'Ellenőrizze a Streamer oldalt, majd kattintson a „Sign in” gombra.';

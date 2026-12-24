@@ -125,3 +125,4 @@ $t['more sites'] = 'more sites';
 $t['second'] = 'second';
 $t['week'] = 'week';
 $t['year'] = 'year';
+$t['Check the Streamer Site, then click Sign in.'] = 'Controleer de Streamer-site en klik daarna op “Sign in”.';

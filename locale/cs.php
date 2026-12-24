@@ -125,3 +125,4 @@ $t['enter the URL'] = 'zadejte adresu URL';
 $t['formats not found'] = 'formáty nebyly nalezeny';
 $t['more sites'] = 'další stránky';
 $t['we allow only'] = 'povolujeme pouze';
+$t['Check the Streamer Site, then click Sign in.'] = 'Zkontrolujte web Streameru a potom klikněte na „Přihlásit se“.';

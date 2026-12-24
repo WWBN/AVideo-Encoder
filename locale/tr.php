@@ -125,3 +125,4 @@ $t['more sites'] = 'daha fazla site';
 $t['second'] = 'saniye';
 $t['week'] = 'hafta';
 $t['year'] = 'yıl';
+$t['Check the Streamer Site, then click Sign in.'] = 'Streamer sitesini kontrol edin, ardından “Sign in” düğmesine tıklayın.';

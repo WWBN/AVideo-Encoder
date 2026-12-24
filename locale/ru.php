@@ -125,3 +125,4 @@ $t['enter the URL'] = 'введите URL-адрес';
 $t['formats not found'] = 'форматы не найдены';
 $t['more sites'] = 'другие сайты';
 $t['we allow only'] = 'мы разрешаем только';
+$t['Check the Streamer Site, then click Sign in.'] = 'Проверьте сайт Streamer, затем нажмите «Войти».';

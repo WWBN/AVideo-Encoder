@@ -125,3 +125,4 @@ $t['more sites'] = 'več spletnih mest';
 $t['second'] = 'sekunda';
 $t['week'] = 'teden';
 $t['year'] = 'leto';
+$t['Check the Streamer Site, then click Sign in.'] = 'Preverite spletno mesto Streamer, nato kliknite »Sign in«.';

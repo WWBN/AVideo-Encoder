@@ -145,3 +145,4 @@ $t['Your system is up to date'] = 'Your system is up to date';
 $t['Your update from file %s is done, click continue'] = 'Your update from file %s is done, click continue';
 $t['Your user or password is wrong!'] = 'Your user or password is wrong!';
 $t['You will overwrite the video ID:'] = 'You will overwrite the video ID:';
+$t['Check the Streamer Site, then click Sign in.'] = 'Check the Streamer Site, then click Sign in.';
