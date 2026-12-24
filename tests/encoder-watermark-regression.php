@@ -41,6 +41,39 @@ try {
     exec($cmd . ' 2>&1', $output, $code);
     watermarkExpect($code === 0, 'real FFmpeg creates the source segment');
     file_put_contents($localFileDownloadDir . '/index.m3u8', "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:10\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:2.0,\n000.ts\n#EXT-X-ENDLIST\n");
+    // view/watermark.php links segments with "ln -sf". On Windows the ln from Git copies files unless
+    // MSYS asks for native links, and those need Developer Mode or a privilege. Linux never skips.
+    if (PHP_OS_FAMILY === 'Windows') {
+        // Git's cmd directory can be on PATH without its Unix tools.
+        exec('where.exe ln.exe 2>NUL', $lnPaths);
+        if (!$lnPaths) {
+            exec('where.exe git.exe 2>NUL', $gitPaths);
+            foreach ($gitPaths as $gitPath) {
+                $bin = dirname($gitPath, 2) . '/usr/bin';
+                if (is_file($bin . '/ln.exe')) {
+                    putenv('PATH=' . getenv('PATH') . PATH_SEPARATOR . $bin);
+                    break;
+                }
+            }
+        }
+        putenv('MSYS=winsymlinks:nativestrict');
+        $source = $localFileDownloadDir . '/index.m3u8';
+        $probe = $watermarkTestDir . '/link-probe';
+        exec('ln -sf ' . escapeshellarg($source) . ' ' . escapeshellarg($probe) . ' 2>&1', $probeOutput, $probeCode);
+        if ($probeCode !== 0) {
+            try {
+                $canLink = function_exists('symlink') && symlink($source, $probe);
+            } catch (RuntimeException $error) {
+                $canLink = false;
+            }
+            if (!$canLink && preg_match('/permission denied|operation not permitted|privilege/i', implode(' ', $probeOutput))) {
+                $watermarkSkipped = true;
+                throw new RuntimeException('Windows denied native symlinks to both ln and PHP; run the remaining checks on Linux');
+            }
+            throw new RuntimeException('Cannot run ln -sf: ' . implode(' ', $probeOutput));
+        }
+        watermarkExpect(is_link($probe), 'Windows ln creates a native symlink instead of a copy');
+    }
     createSymbolicLinks($localFileDownloadDir, $outputPath);
     watermarkExpect(is_link($outputPath . '/000.ts') && allTSFilesAreSymlinks($outputPath), 'unconverted cache initially uses the source symlink');
     $skipFirstSegments = 30;
@@ -76,8 +109,12 @@ try {
     $code = proc_close($process);
     watermarkExpect($code === 0 && substr_count($manifest, '/240/00') === 2, 'new viewer playlist waits for fresh segments instead of returning an empty response');
 } catch (Throwable $error) {
-    fwrite(STDERR, 'FAIL: ' . $error->getMessage() . PHP_EOL);
-    $failed = true;
+    if (!empty($watermarkSkipped)) {
+        echo 'SKIP: ' . $error->getMessage() . PHP_EOL;
+    } else {
+        fwrite(STDERR, 'FAIL: ' . $error->getMessage() . PHP_EOL);
+        $failed = true;
+    }
 } finally {
     restore_error_handler();
     $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($watermarkTestDir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);

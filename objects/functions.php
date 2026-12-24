@@ -1205,7 +1205,9 @@ function dirSize($directory)
 function make_path($path)
 {
     $created = false;
-    if (substr($path, -1) !== DIRECTORY_SEPARATOR) {
+    // A trailing "/" also means a directory; on Windows DIRECTORY_SEPARATOR is "\" (no change on Linux).
+    $lastChar = substr($path, -1);
+    if ($lastChar !== '/' && $lastChar !== DIRECTORY_SEPARATOR) {
         $path = pathinfo($path, PATHINFO_DIRNAME);
     }
     if (!is_dir($path)) {
