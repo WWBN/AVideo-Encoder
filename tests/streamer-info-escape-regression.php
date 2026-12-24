@@ -8,7 +8,8 @@ if (PHP_SAPI !== 'cli') {
 class Login
 {
     public static $user = '';
-    public static function getStreamerURL() { return 'https://site.invalid/'; }
+    public static $site = 'https://site.invalid/';
+    public static function getStreamerURL() { return self::$site; }
     public static function getStreamerUser() { return self::$user; }
     public static function isAdmin() { return false; }
 }
@@ -32,6 +33,12 @@ function expectInfo($condition, $message)
     echo "PASS: {$message}\n";
 }
 
+foreach (['https://site.invalid/' => true, 'HTTP://site.invalid:8080/sub/' => true, 'ftp://archive.invalid/' => false, '' => false] as $site => $clickable) {
+    Login::$site = $site;
+    $html = renderStreamerInfo('alice');
+    expectInfo(strpos($html, $site) !== false && ($clickable ? strpos($html, 'href="' . $site . '"') !== false : strpos($html, 'href=') === false),
+        'Only HTTP and HTTPS Streamer addresses are clickable: ' . $site);
+}
 expectInfo(strpos(renderStreamerInfo('alice'), '</strong> alice') !== false, 'A normal user name is unchanged');
 $html = renderStreamerInfo('<b class="injected">&');
 expectInfo(strpos($html, '<b class=') === false, 'Markup characters in the user name are not rendered as HTML');

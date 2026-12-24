@@ -90,7 +90,7 @@ function getSelfUserAgent($complement = "")
     return $agent;
 }
 
-function url_get_contents($Url, $ctx = "", $timeout = 0)
+function url_get_contents($Url, $ctx = "", $timeout = 0, $failOnHttpError = false)
 {
     global $global;
     $disableSSLVerification = !empty($global['disableSSLVerification']);
@@ -143,6 +143,9 @@ function url_get_contents($Url, $ctx = "", $timeout = 0)
         $ch = curl_init();
         curl_setopt($ch, CURLOPT_USERAGENT, $agent);
         curl_setopt($ch, CURLOPT_URL, $Url);
+        if ($failOnHttpError) {
+            curl_setopt($ch, CURLOPT_FAILONERROR, true);
+        }
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, $disableSSLVerification ? 0 : 2);
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, $disableSSLVerification ? 0 : 1);
@@ -1734,7 +1737,8 @@ function getAdvancedCustomizedObjectData($streamersId = false)
     }
     if (empty($advancedCustom)) {
         $site = $site ?? Login::getStreamerURL();
-        $json_file = url_get_contents($site . "plugin/CustomizeAdvanced/advancedCustom.json.php");
+        // A proxy can return a JSON object even on an HTTP error. Never cache it for later jobs.
+        $json_file = url_get_contents($site . "plugin/CustomizeAdvanced/advancedCustom.json.php", '', 0, $streamersId !== false);
         // convert the string to a json object
         $advancedCustom = json_decode($json_file);
         // Leave the job cache empty so the next lookup can retry after a temporary error.

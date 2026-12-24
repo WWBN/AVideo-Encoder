@@ -107,7 +107,7 @@ namespace {
     function renderManagerIndex() {
         $_SESSION['login']->isStreamerAdmin = true;
         $_SESSION['login']->categories = [(object) ['id' => 5, 'hierarchyAndName' => 'Music']];
-        $_SESSION['login']->userGroups = [(object) ['id' => 6, 'group_name' => 'Choir']];
+        $_SESSION['login']->userGroups = [(object) ['id' => 6, 'group_name' => 'Audio <Mix> & "Video"']];
         return renderIndex();
     }
     function renderIndex() {
@@ -316,6 +316,9 @@ namespace {
             && strpos($manager, 'data-site="' . $siteA . '"') !== false
             && strpos($manager, 'onclick="addNewCategory(') !== false && strpos($manager, 'onclick="addNewUserGroup(') !== false,
             'With the site, keep import and management controls available');
+        expectSessionSite(substr_count($manager, 'Audio &lt;Mix&gt; &amp; &quot;Video&quot;') === 2
+            && strpos($manager, 'name="usergroups_id[]" value="6"') !== false,
+            'The group label and tooltip preserve the complete name and checkbox value');
         // The upload panel shows the request's callback values as text and forwards them unchanged.
         $callback = '{"note":"<b>A & \\"B\\"</b>","order":12,"nested":{"key":"<i>"}}';
         $_REQUEST['callback'] = $callback;

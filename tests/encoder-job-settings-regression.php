@@ -40,7 +40,8 @@ try {
     $helpers = dirname(__DIR__) . '/objects/functions.php';
     if (!ini_get('allow_url_fopen')) {
         // The cURL fallback expects URLs. Use the local reader for the fixture paths only.
-        $source = str_replace('url_get_contents($site .', 'file_get_contents($site .', file_get_contents($helpers));
+        function readSettingsFixture($file) { return file_get_contents($file); }
+        $source = str_replace('url_get_contents($site .', 'readSettingsFixture($site .', file_get_contents($helpers));
         $helpers = "$settingsRoot/functions.php";
         file_put_contents($helpers, $source);
     }

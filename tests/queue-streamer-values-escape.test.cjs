@@ -311,6 +311,24 @@ test('the Edit action preserves the session site and encodes the returned video 
     }
 });
 
+test('reloading User Groups keeps the label, tooltip and checkbox together', () => {
+    const { $, page, document } = loadPage('<div id="userGroupsList"><div class="row"></div></div>');
+    page.document = document;
+    page.webSiteRootURL = 'https://studio.invalid/';
+    page.modal = { showPleaseWait() {}, hidePleaseWait() {} };
+    const name = 'Audio <Mix> & "Video"';
+    page.$ = value => value === document ? { ready() {} } : $(value);
+    page.$.ajax = options => options.success({ rows: [{ id: 6, group_name: name }] });
+    const source = read('view/streamerResources/userGroups.php');
+    const script = [...source.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(match => match[1].includes('function loadUserGroups('));
+    vm.runInContext(withoutPHP(script[1]), page);
+    page.loadUserGroups();
+    assert.equal($('#userGroupsList label').text().trim(), name);
+    assert.equal($('#userGroupsList label').attr('title'), name);
+    assert.equal($('.usergroups_id').attr('value'), '6');
+    assert.equal($('#userGroupsList i').length, 1);
+});
+
 test('the User Groups actions keep a site address with quotes', () => {
     const { page } = loadPage();
     const site = "https://site.invalid/art&design/studio's/";

@@ -8,11 +8,13 @@
             <strong><?php echo __('Streamer URL'); ?>:</strong>
             <?php
             // Follows the request's webSiteRootURL on a page that holds the session's user and password: encode it.
-            $safeInfoStreamerURL = htmlspecialchars((string) Login::getStreamerURL(), ENT_QUOTES, 'UTF-8');
-            ?>
-            <a href="<?php echo $safeInfoStreamerURL; ?>" target="_blank">
-                <?php echo $safeInfoStreamerURL; ?>
-            </a>
+            $infoStreamerURL = (string) Login::getStreamerURL();
+            $safeInfoStreamerURL = htmlspecialchars($infoStreamerURL, ENT_QUOTES, 'UTF-8');
+            if (preg_match('~^https?://~i', $infoStreamerURL)) { ?>
+                <a href="<?php echo $safeInfoStreamerURL; ?>" target="_blank"><?php echo $safeInfoStreamerURL; ?></a>
+            <?php } else {
+                echo $safeInfoStreamerURL;
+            } ?>
         </p>
         <p>
             <span class="fas fa-user-circle"></span>
