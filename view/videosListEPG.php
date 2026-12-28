@@ -1,5 +1,28 @@
 <?php
 
+// A Streamer posts webSiteRootURL and its API plugin secret (never in the URL, which is logged) to get the
+// stream keys of its own playlists. Everybody else gets the same schedule without them.
+// Runs first because objects/functions.php also declares isPIDRunning().
+$keysSiteURL = '';
+if (!empty($_POST['webSiteRootURL']) && !empty($_POST['APISecret']) && is_file(dirname(__FILE__) . '/../videos/configuration.php')) {
+    // The configuration changes these; the schedule must be the same with and without a credential
+    $originalTimezone = date_default_timezone_get();
+    $originalDisplayErrors = ini_get('display_errors');
+    try {
+        require_once dirname(__FILE__) . '/../videos/configuration.php';
+        require_once $global['systemRootPath'] . 'objects/Login.php';
+        require_once $global['systemRootPath'] . 'objects/Streamer.php';
+        session_write_close();
+        if (Streamer::isSiteAPISecretValid($_POST['webSiteRootURL'], $_POST['APISecret'])) {
+            $keysSiteURL = addLastSlash($_POST['webSiteRootURL']);
+        }
+    } catch (\Throwable $th) {
+        error_log('videosListEPG: could not verify the site credential: ' . $th->getMessage());
+    }
+    date_default_timezone_set($originalTimezone);
+    ini_set('display_errors', $originalDisplayErrors);
+}
+
 if (!function_exists('isPIDRunning')) {
 
     function isPIDRunning($pid)
@@ -145,6 +168,10 @@ if (is_dir($videosListToLivePath)) {
                             $epg->sites[$site]['channels'][$channel_id]->playlists = array();
                         }
                         $json->playlist_id = $playlist_id;
+                        // After the EPG file was saved above: the file must keep the key
+                        if (!isEPGFromSite($json, $site, $keysSiteURL)) {
+                            unset($json->key, $json->liveDir);
+                        }
                         unset($json->users_id);
                         unset($json->name);
                         unset($json->icon);
@@ -187,3 +214,20 @@ if (is_dir($videosListToLivePath)) {
     }
 }
 die(json_encode($epg));
+
+/**
+ * Whether videosListToLive.php saved this EPG for that site. The folder is only the host, and sites on
+ * other ports or paths of the same host share it, so the site is also read from the link of the channel.
+ */
+function isEPGFromSite($json, $folder, $siteURL)
+{
+    if ($siteURL === '' || (string) $folder !== get_domain($siteURL) || !is_string($json->link ?? null)) {
+        return false;
+    }
+    // Same format as $channel->link in videosListToLive.php
+    $path = 'live/' . ($json->live_servers_id ?? '') . '/' . ($json->name ?? '') . "?playlists_id_live={$json->playlists_id}";
+    if (!str_ends_with($json->link, $path)) {
+        return false;
+    }
+    return Login::getSiteIdentity(substr($json->link, 0, -strlen($path))) === Login::getSiteIdentity($siteURL);
+}

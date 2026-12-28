@@ -225,7 +225,7 @@ if (($argv[1] ?? '') === '--child') {
         }
         class Streamer {
             public static function isURLAllowed($site) { return true; }
-            public static function getTableName() { return 'streamers'; }
+            public static function isRegisteredURL($site) { return true; }
         }
         class LogTestDatabase {
             public $num_rows = 1;

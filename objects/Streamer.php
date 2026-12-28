@@ -6,6 +6,7 @@ if (!class_exists('Streamer')) {
     class Streamer extends ObjectYPT
     {
         const RESTREAMER_URL = 'https://restream.ypt.me/';
+        const API_SECRET_CACHE_SECONDS = 300;
         protected $id, $siteURL, $user, $pass, $priority, $isAdmin, $json, $created, $modified;
 
         static function getSearchFieldsNames()
@@ -402,6 +403,100 @@ if (!class_exists('Streamer')) {
             // Automatic submission requires an explicit entry. The normal login check also
             // permits local development sites that the operator did not list.
             return static::isURLAllowed($siteURL, true);
+        }
+
+        /**
+         * Whether a streamers row has this site address.
+         */
+        static function isRegisteredURL($siteURL)
+        {
+            global $global;
+            if (empty($siteURL) || empty($global['mysqli'])) {
+                return false;
+            }
+
+            $sql = "SELECT id FROM " . static::getTableName() . " WHERE lower(siteURL) = lower(?) LIMIT 1";
+            $stmt = $global['mysqli']->prepare($sql);
+            if (empty($stmt)) {
+                return false;
+            }
+
+            $stmt->bind_param('s', $siteURL);
+            $stmt->execute();
+            $stmt->store_result();
+            $hasRow = $stmt->num_rows > 0;
+            $stmt->close();
+
+            return $hasRow;
+        }
+
+        /**
+         * Whether an allowed and registered site confirms that this is its own API plugin secret.
+         * Only a positive answer is cached, in one file per site, for API_SECRET_CACHE_SECONDS.
+         */
+        static function isSiteAPISecretValid($siteURL, #[\SensitiveParameter] $APISecret)
+        {
+            global $global;
+            if (!is_string($siteURL) || !is_string($APISecret)) {
+                return false;
+            }
+            $siteURL = addLastSlash($siteURL);
+            // A site with a blank secret would confirm a blank one
+            $APISecret = trim($APISecret);
+            if ($APISecret === '' || Login::getSiteIdentity($siteURL) === ''
+                || !static::isURLAllowed($siteURL) || !static::isRegisteredURL($siteURL)) {
+                return false;
+            }
+
+            $hash = hash('sha256', $siteURL . "\n" . $APISecret);
+            $cacheFile = sys_get_temp_dir() . '/encoder_api_secret_ok_' . md5($global['systemRootPath'] . $siteURL);
+            if (is_file($cacheFile) && time() - filemtime($cacheFile) < self::API_SECRET_CACHE_SECONDS
+                && hash_equals($hash, (string) @file_get_contents($cacheFile))) {
+                return true;
+            }
+
+            $url = $siteURL . 'plugin/API/get.json.php';
+            if (empty(getExternalHttpUrlForShell($url, 'Streamer::isSiteAPISecretValid'))) {
+                return false;
+            }
+            $verifyTLS = empty($global['disableSSLVerification']);
+            // Short timeouts: the page of the Streamer is waiting for this answer. cURL never follows a redirect.
+            $request = new Streamer('');
+            $options = [
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => http_build_query(['APIName' => 'isAPISecretValid', 'APISecret' => $APISecret]),
+                CURLOPT_USERAGENT => getSelfUserAgent(),
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_CONNECTTIMEOUT => 3,
+                CURLOPT_TIMEOUT => 8,
+                CURLOPT_SSL_VERIFYPEER => $verifyTLS,
+                CURLOPT_SSL_VERIFYHOST => $verifyTLS ? 2 : 0,
+                CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+            ];
+            list($body, $status, $redirectURL) = $request->executeSiteRequest($url, $options);
+            // A site registered with http can send every request to https (the login follows that too).
+            // Repeat it once, only on that same address (some proxies answer with the default port, "https://host:443/").
+            // The text of the redirect is only compared, never requested.
+            $httpsURL = preg_replace('/^http:/i', 'https:', $url);
+            // An explicit default HTTP port upgrades to the default HTTPS port, not HTTPS on port 80.
+            if ($httpsURL !== $url && parse_url($url, PHP_URL_PORT) === 80) {
+                $httpsURL = 'https://' . parse_url($url, PHP_URL_HOST) . parse_url($url, PHP_URL_PATH);
+            }
+            if ($status >= 300 && $status < 400 && $httpsURL !== $url && preg_match('/^https:/i', (string) $redirectURL)
+                && Login::getSiteIdentity($redirectURL) === Login::getSiteIdentity($httpsURL)) {
+                list($body, $status) = $request->executeSiteRequest($httpsURL, $options);
+            }
+            $answer = $status === 200 ? json_decode(remove_utf8_bom((string) $body)) : null;
+            // A generic success response does not confirm the secret. Check the isAPISecretValid contract.
+            if (!is_object($answer) || ($answer->error ?? null) !== false || ($answer->message ?? null) !== 'APISecret is valid') {
+                _error_log('Streamer::isSiteAPISecretValid not confirmed by ' . Login::getSiteIdentity($siteURL) . ' status=' . (int) $status);
+                return false;
+            }
+            if (@file_put_contents($cacheFile, $hash, LOCK_EX) !== false) {
+                @chmod($cacheFile, 0600);
+            }
+            return true;
         }
 
         static function isURLAllowed($siteURL, $explicitOnly = false)

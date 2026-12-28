@@ -10,6 +10,8 @@ Options -Indexes
     RewriteRule ^.*\.log$ - [F,L,NC]
     # Uploaded data and local configuration under videos/ are never web scripts.
     RewriteRule ^videos/.*\.(?:php[0-9]*|phtml|phar|phps)(?:/|$) - [F,L,NC]
+    # The playlist-to-live EPG files have stream keys. Read them through view/videosListEPG.php.
+    RewriteRule ^videos/videosListToLive/.*\.json$ - [F,L,NC]
     # Unfinished uploads are served only through the authenticated upload handler.
     RewriteRule ^videos/chunk(?:/|$) - [F,L,NC]
     RewriteRule    ^(.*)enc_watermarked.key$ view/watermarked.key.php?path=$1    [QSA]

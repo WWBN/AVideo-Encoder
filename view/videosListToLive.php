@@ -75,7 +75,7 @@ if (empty($APISecret)) {
 // This endpoint must only operate for known/allowed streamer URLs. It should
 // never bootstrap trust from arbitrary user-supplied hosts.
 $requestedStreamerURL = addLastSlash($_REQUEST['webSiteRootURL']);
-if (!Streamer::isURLAllowed($requestedStreamerURL) || !isRegisteredStreamerURL($requestedStreamerURL)) {
+if (!Streamer::isURLAllowed($requestedStreamerURL) || !Streamer::isRegisteredURL($requestedStreamerURL)) {
     $obj->msg = "Streamer URL is not allowed";
     die(json_encode($obj));
 }
@@ -383,28 +383,6 @@ function isVideo($source)
         }
     }
     return false;
-}
-
-function isRegisteredStreamerURL($siteURL)
-{
-    global $global;
-    if (empty($siteURL) || empty($global['mysqli'])) {
-        return false;
-    }
-
-    $sql = "SELECT id FROM " . Streamer::getTableName() . " WHERE lower(siteURL) = lower(?) LIMIT 1";
-    $stmt = $global['mysqli']->prepare($sql);
-    if (empty($stmt)) {
-        return false;
-    }
-
-    $stmt->bind_param('s', $siteURL);
-    $stmt->execute();
-    $stmt->store_result();
-    $hasRow = $stmt->num_rows > 0;
-    $stmt->close();
-
-    return $hasRow;
 }
 
 function createWaterMark($webSiteRootURL, $path)

@@ -396,7 +396,7 @@ if (!class_exists('Login')) {
          * Host, explicit port and path of a site address, or an empty string when it is not one.
          * http and https are the same site.
          */
-        private static function getSiteIdentity($siteURL) {
+        static function getSiteIdentity($siteURL) {
             if (!is_string($siteURL)) {
                 return '';
             }
