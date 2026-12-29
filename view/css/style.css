@@ -468,6 +468,16 @@ body {
 .queue-item.queue-item-status-done { border-left-color: #5cb85c; }
 .queue-item.queue-item-status-error { border-left-color: #d9534f; }
 
+.queue-item-status-done .progress.progress-striped.active .progress-bar,
+.queue-item-status-error .progress.progress-striped.active .progress-bar {
+    animation: none;
+}
+
+.queue-item-status-done .encodingProgress.stage-pending .progress-completed .badge,
+.queue-item-status-error .encodingProgress.stage-pending .progress-completed .badge {
+    animation: none;
+}
+
 .queue-item-heading {
     display: flex;
     align-items: center;
