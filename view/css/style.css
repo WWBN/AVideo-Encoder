@@ -557,6 +557,16 @@ body {
     background-color: rgba(127, 127, 127, .08);
 }
 
+.queue-item-status-error .queue-item-stage {
+    border-left: 4px solid #d9534f;
+    background-color: rgba(217, 83, 79, .12);
+    font-weight: 600;
+}
+
+.queue-item-status-error .queue-item-stage .queue-item-stage-icon {
+    color: #d9534f;
+}
+
 .queue-item-stage-text {
     flex: 1 1 auto;
     min-width: 0;
