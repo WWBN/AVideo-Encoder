@@ -518,6 +518,12 @@ body {
     text-decoration: underline;
 }
 
+.queue-item-site:focus-visible,
+.log-actions .btn:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+}
+
 .queue-item-heading-spacer {
     flex: 1 1 auto;
 }
@@ -955,8 +961,68 @@ body {
         white-space: normal;
     }
 
+    .queue-item-heading .queue-item-site {
+        min-width: 0;
+        max-width: calc(100% - 34px);
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .queue-item-heading .label {
+        max-width: calc(100% - 8px);
+        white-space: normal;
+        overflow-wrap: anywhere;
+        line-height: 1.4;
+    }
+
+    .queue-item .encodingProgress {
+        height: auto;
+        min-height: 26px;
+    }
+
+    .queue-item .encodingProgress > .progress-bar {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        height: auto;
+    }
+
+    .queue-item .progress-overlay {
+        position: relative;
+        min-height: 26px;
+        flex-wrap: wrap;
+        gap: 2px 8px;
+        padding: 3px 8px;
+    }
+
+    .queue-item .progress-overlay .progress-type,
+    .queue-item .progress-overlay .progress-completed,
+    .queue-item .progress-completed .badge {
+        max-width: 100%;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        line-height: 1.4;
+    }
+
+    .queue-item .progress-overlay .progress-completed {
+        margin-left: auto;
+    }
+
     .queue-item-meta {
         font-size: 11px;
         gap: 4px 10px;
+    }
+
+    .queue-item-meta .meta-chip,
+    .log-actions .btn {
+        min-width: 0;
+        max-width: 100%;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .queue-item-meta .meta-value {
+        min-width: 0;
     }
 }
