@@ -188,7 +188,7 @@ $settings = [
             <p class="monitor-kpi-note text-muted">
                 <?php echo $esc($stats['waiting'] ? sprintf($tr('Oldest for %s'), $duration($stats['oldestWaitingMinutes'])) : $tr('Nothing in the queue')); ?>
             </p>
-            <?php if ($stalled) { ?><span class="version-pill text-danger"><?php echo $esc($tr('Queue stalled')); ?></span><?php } ?>
+            <?php if ($stalled) { ?><span class="version-pill text-danger monitor-stall"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> <?php echo $esc($tr('Queue stalled')); ?></span><?php } ?>
         </section>
         <section class="panel panel-default monitor-kpi">
             <p class="version-eyebrow text-muted"><i class="fas fa-cog" aria-hidden="true"></i> <?php echo $esc($tr('Processing')); ?></p>
@@ -232,10 +232,10 @@ $settings = [
                     <div><dt><?php echo $esc($tr('Alerts not accepted')); ?></dt><dd class="<?php echo !empty($summary['alertsFailed']) ? 'text-danger' : ''; ?>"><?php echo intval($summary['alertsFailed']); ?></dd></div>
                     <div><dt><?php echo $esc($tr('Alerts postponed')); ?></dt><dd><?php echo intval($summary['alertsDeferred']); ?></dd></div>
                     <div><dt><?php echo $esc($tr('Alerts skipped')); ?></dt><dd><?php echo intval($summary['alertsSkipped']); ?></dd></div>
-                    <div><dt><?php echo $esc($tr('Errors retried')); ?></dt><dd><?php echo intval($summary['requeuedTransient']); ?></dd></div>
-                    <div><dt><?php echo $esc($tr('Dead workers requeued')); ?></dt><dd><?php echo intval($summary['workersRequeued']); ?></dd></div>
-                    <div><dt><?php echo $esc($tr('Dead workers failed')); ?></dt><dd class="<?php echo !empty($summary['workersFailed']) ? 'text-danger' : ''; ?>"><?php echo intval($summary['workersFailed']); ?></dd></div>
-                    <div><dt><?php echo $esc($tr('Queue started')); ?></dt><dd><?php echo $esc(!empty($summary['queueStarted']) ? $tr('Yes') : $tr('No')); ?></dd></div>
+                    <div><dt><i class="fas fa-redo-alt fa-fw" aria-hidden="true"></i> <?php echo $esc($tr('Errors retried')); ?></dt><dd><?php echo intval($summary['requeuedTransient']); ?></dd></div>
+                    <div><dt><i class="fas fa-sync-alt fa-fw" aria-hidden="true"></i> <?php echo $esc($tr('Dead workers requeued')); ?></dt><dd><?php echo intval($summary['workersRequeued']); ?></dd></div>
+                    <div><dt><i class="fas fa-times-circle fa-fw" aria-hidden="true"></i> <?php echo $esc($tr('Dead workers failed')); ?></dt><dd class="<?php echo !empty($summary['workersFailed']) ? 'text-danger' : ''; ?>"><?php echo intval($summary['workersFailed']); ?></dd></div>
+                    <div><dt><i class="fas fa-play-circle fa-fw" aria-hidden="true"></i> <?php echo $esc($tr('Queue started')); ?></dt><dd><?php echo $esc(!empty($summary['queueStarted']) ? $tr('Yes') : $tr('No')); ?></dd></div>
                 </dl>
                 <?php if (!empty($summary['systemAlerts'])) { ?>
                     <p class="monitor-chips">
@@ -331,11 +331,11 @@ $settings = [
                                     <?php if ($isError) { ?>
                                         <small class="text-muted monitor-reason" title="<?php echo $esc($job['status_obs']); ?>"><?php echo $esc($reasonLabels[EncoderMonitor::getErrorReason($job['status_obs'])]); ?></small>
                                         <?php if (Encoder::isAutoRetryPending($job['status_obs'], $job['retry_count'])) { ?>
-                                            <small class="text-info"><?php echo $esc(sprintf($tr('Retrying automatically (%d/%d)'), $job['retry_count'], Encoder::MAX_AUTO_RETRIES)); ?></small>
+                                            <small class="text-info monitor-retry"><i class="fas fa-redo-alt" aria-hidden="true"></i> <?php echo $esc(sprintf($tr('Retrying automatically (%d/%d)'), $job['retry_count'], Encoder::MAX_AUTO_RETRIES)); ?></small>
                                         <?php } ?>
                                     <?php } ?>
                                     <?php if (!empty($job['dead_since'])) { ?>
-                                        <small class="text-danger"><?php echo $esc($tr('Worker process not found')); ?></small>
+                                        <small class="text-danger monitor-stall"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> <?php echo $esc($tr('Worker process not found')); ?></small>
                                     <?php } ?>
                                 </td>
                                 <td><?php echo $esc($duration($job['minutes'])); ?></td>

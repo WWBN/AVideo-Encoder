@@ -248,6 +248,29 @@
     cursor: help;
 }
 
+.monitor-dashboard .monitor-stall,
+.monitor-dashboard .monitor-retry {
+    font-weight: 700;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.monitor-kpi .monitor-stall {
+    max-width: 100%;
+    border: 1px solid currentColor;
+}
+
+.monitor-table .monitor-stall,
+.monitor-table .monitor-retry {
+    margin-top: 4px;
+    padding-inline-start: 6px;
+    border-inline-start: 3px solid currentColor;
+}
+
+.monitor-table .monitor-retry {
+    border-inline-start-style: dashed;
+}
+
 .monitor-alert-count {
     margin-right: 6px;
     font-size: 16px;
