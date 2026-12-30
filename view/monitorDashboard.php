@@ -312,7 +312,7 @@ $settings = [
                             <th scope="col"><?php echo $esc($tr('Video')); ?></th>
                             <th scope="col"><?php echo $esc($tr('Status')); ?></th>
                             <th scope="col"><?php echo $esc($tr('In this state')); ?></th>
-                            <th scope="col"><?php echo $esc($tr('Owner alerts')); ?></th>
+                            <th scope="col" class="hidden-xs"><?php echo $esc($tr('Owner alerts')); ?></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -339,7 +339,7 @@ $settings = [
                                     <?php } ?>
                                 </td>
                                 <td><?php echo $esc($duration($job['minutes'])); ?></td>
-                                <td>
+                                <td class="hidden-xs">
                                     <?php if (empty($job['alerts_sent']) && $result === '') { ?>
                                         <span class="text-muted">&ndash;</span>
                                     <?php } else { ?>
