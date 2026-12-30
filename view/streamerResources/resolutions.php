@@ -7,16 +7,16 @@ if (empty($advancedCustom->showOnlyEncoderAutomaticResolutions)) {
             <?php
             if (empty($advancedCustom->doNotShowEncoderHLS)) {
             ?>
-                <label style="" id="">
+                <label class="checkbox-inline">
                     <input type="checkbox" id="inputHLS" checked="checked" onclick="if ($(this).is(':checked')) {
                                                     $('.mp4Checkbox').prop('checked', false);
                                                 }" /> <?php echo __('Multi Bitrate HLS'); ?>
-                </label><br>
+                </label>
             <?php
             }
             if (empty($advancedCustom->doNotShowEncoderResolutionLow)) {
             ?>
-                <label style="" id="">
+                <label class="checkbox-inline">
                     <input type="checkbox" id="inputLow" <?php if (!empty($advancedCustom->doNotShowEncoderHLS)) echo 'checked="checked"'; ?> class="mp4Checkbox" onclick="if ($(this).is(':checked')) {
                                                     $('#inputHLS').prop('checked', false);
                                                 }" /> <?php echo __('Low'); ?>
@@ -25,7 +25,7 @@ if (empty($advancedCustom->showOnlyEncoderAutomaticResolutions)) {
             }
             if (empty($advancedCustom->doNotShowEncoderResolutionSD)) {
             ?>
-                <label id="">
+                <label class="checkbox-inline">
                     <input type="checkbox" id="inputSD" <?php if (!empty($advancedCustom->doNotShowEncoderHLS)) echo 'checked="checked"'; ?> class="mp4Checkbox" onclick="if ($(this).is(':checked')) {
                                                     $('#inputHLS').prop('checked', false);
                                                 }" /> <?php echo __('SD'); ?>
@@ -34,7 +34,7 @@ if (empty($advancedCustom->showOnlyEncoderAutomaticResolutions)) {
             }
             if (empty($advancedCustom->doNotShowEncoderResolutionHD)) {
             ?>
-                <label>
+                <label class="checkbox-inline">
                     <input type="checkbox" id="inputHD" <?php if (!empty($advancedCustom->doNotShowEncoderHLS)) echo 'checked="checked"'; ?> class="mp4Checkbox" onclick="if ($(this).is(':checked')) {
                                                     $('#inputHLS').prop('checked', false);
                                                 }" /> <?php echo __('HD'); ?>
