@@ -238,6 +238,13 @@
     vertical-align: middle;
 }
 
+.monitor-table > tbody > tr:has(.monitor-stall),
+.monitor-table > tbody > tr:has(.monitor-reason) {
+    --bs-table-bg: transparent;
+    box-shadow: inset 3px 0 0 currentColor;
+    background-color: color-mix(in srgb, currentColor 7%, transparent);
+}
+
 .monitor-table small,
 .monitor-title {
     display: block;
