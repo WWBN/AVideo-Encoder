@@ -35,6 +35,19 @@ function localEncoderEscape($value) { return htmlspecialchars($value, ENT_QUOTES
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Local Encoder</title>
     <link rel="stylesheet" href="<?php echo localEncoderEscape($global['webSiteRootURL'] . 'node_modules/bootstrap/dist/css/bootstrap.min.css'); ?>">
+    <style>
+        @media (max-width: 767px) {
+            .local-encoder-actions > .btn {
+                display: block;
+                width: 100%;
+                white-space: normal;
+                overflow-wrap: anywhere;
+            }
+            .local-encoder-actions > .btn + .btn {
+                margin-top: 10px;
+            }
+        }
+    </style>
     <!-- Reuse the current Streamer's integration asset, as other Encoder pages reuse its UI assets. -->
     <script src="<?php echo localEncoderEscape(rtrim($site, '/') . '/plugin/CustomizeAdvanced/localEncoderLauncher.js?v=2'); ?>" defer></script>
 </head>
@@ -48,8 +61,8 @@ function localEncoderEscape($value) { return htmlspecialchars($value, ENT_QUOTES
             <p><?php echo __('Your current account will connect automatically. Review your video before adding it to the queue.'); ?></p>
             <p><strong><?php echo localEncoderEscape($site); ?></strong></p>
             <p><a data-control class="hidden"><?php echo __('Open the running control page'); ?></a></p>
-            <p>
-                <a data-open class="btn btn-primary" href="<?php echo localEncoderEscape('avideo-local-encoder://open?site=' . rawurlencode($site)); ?>"><?php echo __('Open Local Encoder'); ?></a>
+            <p class="local-encoder-actions">
+                <a data-open class="btn btn-primary btn-lg" href="<?php echo localEncoderEscape('avideo-local-encoder://open?site=' . rawurlencode($site)); ?>"><?php echo __('Open Local Encoder'); ?></a>
                 <button data-check type="button" class="btn btn-default"><?php echo __('Check again'); ?></button>
                 <a class="btn btn-default" href="<?php echo localEncoderEscape($guide . '#local-encoder-downloads'); ?>"><?php echo __('Learn more and download'); ?></a>
             </p>
