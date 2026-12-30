@@ -48,6 +48,8 @@
 
 @media (prefers-reduced-motion: reduce) {
     .monitor-pulse .version-status-ring { animation: none; }
+    .progress.progress-striped.active,
+    .progress.active .progress-bar { animation: none; }
 }
 
 .monitor-strip {
