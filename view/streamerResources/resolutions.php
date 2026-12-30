@@ -68,7 +68,7 @@ if (empty($advancedCustom->showOnlyEncoderAutomaticResolutions)) {
             ?>
                 <label id="webm">
                     <input type="checkbox" id="inputWebM" <?php echo $checked; ?> />
-                    <i class="fas fa-chrome" aria-hidden="true"></i> <?php echo __('Extract WebM Video'); ?> <small class="text-muted">(<?php echo __('The encode process will be slow'); ?>)</small>
+                    <i class="fab fa-chrome" aria-hidden="true"></i> <?php echo __('Extract WebM Video'); ?> <small class="text-muted">(<?php echo __('The encode process will be slow'); ?>)</small>
                     <br><small class="label label-warning">
                         <?php echo __('For Chrome Browsers'); ?>
                     </small>
