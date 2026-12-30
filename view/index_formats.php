@@ -1,3 +1,9 @@
+<style>
+    #automaticOptions .radio-button:focus-visible + .radio-tile {
+        outline: 3px solid #0072ce;
+        outline-offset: 3px;
+    }
+</style>
 <div class="radio-tile-group" id="automaticOptions">
     <?php
     $checked = "checked";
