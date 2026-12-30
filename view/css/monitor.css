@@ -75,6 +75,7 @@
     margin-top: 6px !important;
     font-size: 18px;
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
 }
 
@@ -104,6 +105,7 @@
     margin: 10px 0 4px !important;
     font-size: 40px;
     font-weight: 700;
+    font-variant-numeric: tabular-nums;
     line-height: 1.1;
     letter-spacing: -.04em;
 }
