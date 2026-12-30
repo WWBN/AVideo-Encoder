@@ -198,6 +198,11 @@
     margin-bottom: 20px;
 }
 
+.monitor-jobs .table-responsive {
+    max-height: 480px;
+    overflow-y: auto;
+}
+
 .monitor-empty {
     padding: 24px 0;
     text-align: center;
@@ -215,12 +220,16 @@
 }
 
 .monitor-table > thead > tr > th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background-color: var(--bs-body-bg, Canvas);
+    color: var(--bs-body-color, CanvasText);
     border-bottom-width: 1px;
     font-size: 11px;
     font-weight: 700;
     letter-spacing: .08em;
     text-transform: uppercase;
-    opacity: .72;
 }
 
 .monitor-table > tbody > tr > td {
