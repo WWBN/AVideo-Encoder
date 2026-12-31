@@ -6,6 +6,9 @@
         <span class="label label-priority"><i class="fas fa-flag" aria-hidden="true"></i> {priority}</span>
         <span class="label label-default queue-position" aria-live="polite" aria-atomic="true" style="display: none;"></span>
         <span class="label {statusLabelClass}" id="queueItemStatus{id}">{statusText}</span>
+        <button type="button" class="btn btn-warning btn-sm queue-retry" aria-describedby="queueItemStage{id}">
+            <i class="fas fa-redo" aria-hidden="true"></i> <span class="queue-retry-label"></span>
+        </button>
     </div>
     <div class="panel-body queue-item-body">
         <div class="queue-item-stage" id="queueItemStage{id}" role="status" aria-atomic="true" style="display: none;">

@@ -17,6 +17,17 @@
 
     <script src="<?php echo $global['webSiteRootURL']; ?>view/js/setTimezoneCookie.js" type="text/javascript"></script>
     <script src="<?php echo $global['webSiteRootURL']; ?>node_modules/jquery/dist/jquery.min.js" type="text/javascript"></script>
+    <script>
+        <?php $encoderRetrySession = function_exists('getPHPSessionIDURL') ? (string) getPHPSessionIDURL() : ''; ?>
+        window.encoderRetryURL = <?php echo json_encode($global['webSiteRootURL'] . 'view/retryQueueItem.json.php' . ($encoderRetrySession !== '' ? '?' . $encoderRetrySession : ''), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+        window.encoderRetryLabels = <?php echo json_encode([
+            'retry' => function_exists('__') ? __('Retry', true) : 'Retry',
+            'waiting' => function_exists('__') ? __('Queued', true) : 'Queued',
+            'confirmation' => function_exists('__') ? __('Requeued by user', true) : 'Requeued by user',
+            'error' => function_exists('__') ? __('An error occurred', true) : 'An error occurred'
+        ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+    </script>
+    <script src="<?php echo htmlspecialchars($global['webSiteRootURL'], ENT_QUOTES, 'UTF-8'); ?>view/js/queueRetry.js?cache=<?php echo is_file(__DIR__ . '/js/queueRetry.js') ? (int) filemtime(__DIR__ . '/js/queueRetry.js') : 0; ?>" type="text/javascript"></script>
     <link href="<?php echo $global['webSiteRootURL']; ?>node_modules/bootstrap/dist/css/bootstrap.min.css" rel="stylesheet" type="text/css" />
     <script src="<?php echo $global['webSiteRootURL']; ?>node_modules/bootstrap/dist/js/bootstrap.min.js" type="text/javascript"></script>
     <?php if ($streamerURL !== '') { ?>

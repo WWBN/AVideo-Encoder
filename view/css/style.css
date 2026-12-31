@@ -468,6 +468,47 @@ body {
 .queue-item.queue-item-status-done { border-left-color: #5cb85c; }
 .queue-item.queue-item-status-error { border-left-color: #d9534f; }
 
+.queue-item .queue-retry {
+    display: none;
+    margin-left: 8px;
+    max-width: calc(100% - 8px);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.queue-item.queue-item-status-error .queue-retry {
+    display: inline-block;
+}
+
+.queue-item .queue-retry:focus-visible {
+    outline: 2px solid #222;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px #fff;
+}
+
+@media (max-width: 768px) {
+    .queue-item .queue-retry {
+        min-height: 44px;
+        min-width: 44px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .queue-item,
+    .queue-item:hover,
+    .queue-item .queue-retry,
+    .queue-item .queue-retry:active {
+        transition: none;
+        transform: none;
+    }
+
+    .queue-item .progress.progress-striped.active .progress-bar,
+    .queue-item .encodingProgress.stage-pending .progress-completed .badge {
+        animation: none;
+        transition: none;
+    }
+}
+
 .queue-item-status-done .progress.progress-striped.active .progress-bar,
 .queue-item-status-error .progress.progress-striped.active .progress-bar {
     animation: none;
