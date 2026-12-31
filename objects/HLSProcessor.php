@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/VideoFramerate.php';
+require_once __DIR__ . '/VideoTier.php';
 
 class HLSProcessor
 {
@@ -66,17 +67,20 @@ class HLSProcessor
         // Detect video resolution and audio tracks
         $resolution = self::getResolution($pathFileName);
         $audioTracks = self::getAudioTracks($pathFileName); // Detect audio tracks
+        // Uppercase V excludes cover art. Keep a cover when it is the only picture.
+        $videoMap = VideoTier::hasNonAttachedVideo($pathFileName) ? '0:V' : '0:v';
+        $input = VideoTier::ffmpegInputArgument($pathFileName);
         $encoderConfig = Format::loadEncoderConfiguration($streamersId);
         $resolutions = $encoderConfig['resolutions'];
         $bandwidth = $encoderConfig['bandwidth'];
         // Frame rate of the source; each rendition uses it or a whole fraction of it (see VideoFramerate::forResolution)
-        $sourceFramerate = VideoFramerate::get($pathFileName);
+        $sourceFramerate = VideoFramerate::choose(VideoTier::getVideoStream($pathFileName));
         _error_log("HLSProcessor: createHLSWithAudioTracks source frame rate: {$sourceFramerate}");
         $parts = pathinfo($destinationFile);
         $destinationFile = "{$parts["dirname"]}/{$parts["filename"]}/";
 
         // Log and create output directory
-        _error_log("HLSProcessor: createHLSWithAudioTracks($pathFileName, $destinationFile) [resolutions=" . json_encode($resolutions) . "][audioTracks=" . json_encode($audioTracks) . "] [height={$resolution}] [$destinationFile=$destinationFile]");
+        _error_log("HLSProcessor: createHLSWithAudioTracks($pathFileName, $destinationFile) [resolutions=" . json_encode($resolutions) . "][audioTracks=" . json_encode($audioTracks) . "] [tierHeight={$resolution}] [$destinationFile=$destinationFile]");
         mkdir($destinationFile);
         mkdir($destinationFile . 'audio_tracks');
 
@@ -123,7 +127,7 @@ class HLSProcessor
             self::setStage($encoder, "Extracting audio track " . ($key + 1) . "/{$totalAudioTracks} ({$language})...");
 
             // Correctly map the audio track and add VOD parameters
-            $audioCommand = get_ffmpeg() . " -y -i {$pathFileName} "
+            $audioCommand = get_ffmpeg() . " -y -i {$input} "
                 . " -vn -map 0:a:{$track->index} "
                 . " -c:a aac -profile:a aac_low -ac 2 -ar 48000 -b:a 128k "
                 . " -f hls -hls_time 6 -hls_flags independent_segments+split_by_time "
@@ -169,17 +173,18 @@ class HLSProcessor
                 $outputFile = "{$dir}index.m3u8";
 
                 // Add resolution playlist entry to the master playlist
-                $width = self::getScaledWidth($pathFileName, $value);
-                $masterPlaylist .= "#EXT-X-STREAM-INF:BANDWIDTH=" . ($rate * 1000) . ",RESOLUTION={$width}x{$value}" . self::getFrameRateAttribute($framerate) . "{$audioAttr}" . PHP_EOL;
+                $outputHeight = VideoTier::getOutputHeight($pathFileName, $value);
+                $width = self::getScaledWidth($pathFileName, $outputHeight);
+                $masterPlaylist .= "#EXT-X-STREAM-INF:BANDWIDTH=" . ($rate * 1000) . ",RESOLUTION={$width}x{$outputHeight}" . self::getFrameRateAttribute($framerate) . "{$audioAttr}" . PHP_EOL;
 
                 $masterPlaylist .= "res{$value}/index.m3u8" . PHP_EOL;
 
                 // Append FFmpeg command for this resolution
-                $ffmpegCommand .= self::getFFmpegCommandForResolution($pathFileName, $value, $rate, $framerate, $audioTracks, $keyInfoFile, $outputFile, $videoEncoder);
+                $ffmpegCommand .= self::getFFmpegCommandForResolution($videoMap, $outputHeight, $rate, $framerate, $audioTracks, $keyInfoFile, $outputFile, $videoEncoder);
 
                 $resolutionsFound++;
             } else {
-                _error_log("HLSProcessor: createHLSWithAudioTracks Skipped resolution {$value} for {$pathFileName} (video height is {$resolution})");
+                _error_log("HLSProcessor: createHLSWithAudioTracks Skipped resolution {$value} for {$pathFileName} (video tier height is {$resolution})");
             }
         }
 
@@ -197,18 +202,19 @@ class HLSProcessor
             $outputFile = "{$dir}index.m3u8";
 
             // Add resolution playlist entry to the master playlist
-            $width = self::getScaledWidth($pathFileName, $fallbackResolution);
-            $masterPlaylist .= "#EXT-X-STREAM-INF:BANDWIDTH=" . ($rate * 1000) . ",RESOLUTION={$width}x{$fallbackResolution}" . self::getFrameRateAttribute($framerate) . "{$audioAttr}" . PHP_EOL;
+            $outputHeight = VideoTier::getOutputHeight($pathFileName, $fallbackResolution);
+            $width = self::getScaledWidth($pathFileName, $outputHeight);
+            $masterPlaylist .= "#EXT-X-STREAM-INF:BANDWIDTH=" . ($rate * 1000) . ",RESOLUTION={$width}x{$outputHeight}" . self::getFrameRateAttribute($framerate) . "{$audioAttr}" . PHP_EOL;
 
             $masterPlaylist .= "res{$fallbackResolution}/index.m3u8" . PHP_EOL;
 
             // Append FFmpeg command for this resolution
-            $ffmpegCommand .= self::getFFmpegCommandForResolution($pathFileName, $fallbackResolution, $rate, $framerate, $audioTracks, $keyInfoFile, $outputFile, $videoEncoder);
+            $ffmpegCommand .= self::getFFmpegCommandForResolution($videoMap, $outputHeight, $rate, $framerate, $audioTracks, $keyInfoFile, $outputFile, $videoEncoder);
 
             $resolutionsFound++;
         }
 
-        $ffmpegCommand = get_ffmpeg() . " -i {$pathFileName} " . $ffmpegCommand;
+        $ffmpegCommand = get_ffmpeg() . " -i {$input} " . $ffmpegCommand;
         $ffmpegCommand = removeUserAgentIfNotURL($ffmpegCommand);
 
         // Write the master playlist to the destination file
@@ -228,7 +234,7 @@ class HLSProcessor
     }
 
     // FFmpeg Command Generation for HLS with Audio Tracks for a Specific Resolution
-    private static function getFFmpegCommandForResolution($inputFile, $resolution, $bitrate, $framerate, $audioTracks, $keyInfoFile, $outputFile, $videoEncoder = self::CPU_VIDEO_ENCODER)
+    private static function getFFmpegCommandForResolution($videoMap, $resolution, $bitrate, $framerate, $audioTracks, $keyInfoFile, $outputFile, $videoEncoder = self::CPU_VIDEO_ENCODER)
     {
         // Force a keyframe every 6 seconds to match segment boundaries
         // Also set hls_flags=independent_segments+split_by_time
@@ -241,7 +247,7 @@ class HLSProcessor
             . " -hls_flags independent_segments+split_by_time "
             . " -hls_key_info_file {$keyInfoFile} "
             . " -hls_playlist_type vod "
-            . " -map 0:v "
+            . " -map {$videoMap} "
             . " {$videoEncoder} -profile:v main -pix_fmt yuv420p "
             . " -f hls {$outputFile}";
 
@@ -250,11 +256,10 @@ class HLSProcessor
 
 
 
-    // Function to get video resolution
+    // Height to compare with the resolutions (by width for widescreen sources)
     private static function getResolution($pathFileName)
     {
-        $command = get_ffprobe() . " -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 {$pathFileName}";
-        return (int) shell_exec($command);
+        return VideoTier::getTierHeight($pathFileName);
     }
 
     // Public so Encoder::estimateTotalStages() can size the "Step X/Y" counter
@@ -267,12 +272,8 @@ class HLSProcessor
     // Function to detect audio tracks and their metadata
     private static function getAudioTracks($pathFileName)
     {
-        $command = get_ffprobe() . " -v error -select_streams a -show_entries stream=index:stream_tags=language,title -of json {$pathFileName}";
-        $output = shell_exec($command);
-        $audioInfo = json_decode($output, true);
-
         $tracks = [];
-        foreach ($audioInfo['streams'] as $index => $stream) {
+        foreach (VideoTier::getAudioStreams($pathFileName) as $index => $stream) {
             $track = new stdClass();
             $track->index = $index;
             $track->language = isset($stream['tags']['language']) ? $stream['tags']['language'] : 'Default';
@@ -292,23 +293,13 @@ class HLSProcessor
 
     private static function getScaledWidth($pathFileName, $targetHeight)
     {
-        $command = get_ffprobe() . " -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0:s=x {$pathFileName}";
-        $output = trim(shell_exec($command));
-
-        if (empty($output) || strpos($output, 'x') === false) {
-            _error_log("FFprobe failed to get dimensions: output=[$output], using default 16:9 fallback");
+        $source = VideoTier::getDimensions($pathFileName);
+        if (empty($source)) {
+            _error_log("FFprobe failed to get dimensions, using default 16:9 fallback");
             return self::getDefaultWidth($targetHeight);
         }
 
-        list($originalWidth, $originalHeight) = explode('x', $output);
-
-        if (empty($originalWidth) || empty($originalHeight) || $originalHeight == 0) {
-            _error_log("Invalid dimensions received: width=[$originalWidth], height=[$originalHeight], using default 16:9 fallback");
-            return self::getDefaultWidth($targetHeight);
-        }
-
-        $width = intval(($targetHeight / $originalHeight) * $originalWidth);
-        return $width - ($width % 2);
+        return VideoTier::scaledWidth($source, $targetHeight);
     }
 
     private static function getDefaultWidth($targetHeight)

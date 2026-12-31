@@ -69,7 +69,7 @@ try {
         expectFramerate(0, $exitCode, "sample with {$rate} fps created");
         $framerate = VideoFramerate::get(escapeshellarg($sample));
         expectFramerate("{$rate}/1", $framerate, "{$rate} fps is read from the file");
-        $command = $method->invoke(null, 'in.mp4', 720, 2000, $framerate, [], 'keyinfo', 'out.m3u8');
+        $command = $method->invoke(null, '0:v', 720, 2000, $framerate, [], 'keyinfo', 'out.m3u8');
         expectFramerate(1, substr_count($command, " -r {$rate}/1 "), "{$rate} fps is given to ffmpeg");
     }
 } finally {

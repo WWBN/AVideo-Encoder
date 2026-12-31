@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__ . '/VideoTier.php';
 require_once __DIR__ . '/HLSProcessor.php';
 require_once __DIR__ . '/MP4Processor.php';
 require_once __DIR__ . '/MP3Processor.php';
@@ -824,7 +825,9 @@ if (!class_exists('Format')) {
 
         private static function getDynamicCommandFromFormat($pathFileName, $encoder_queue_id, $format_id)
         {
-            $height = self::getResolution($pathFileName);
+            $source = VideoTier::getDimensions($pathFileName);
+            $height = $source['height'] ?? 1080; // Source height remains available to custom format templates.
+            $tierHeight = $source ? VideoTier::getTierHeight($pathFileName) : $height;
             //$audioTracks = self::getAudioTracks($pathFileName);
             $encoder = new Encoder($encoder_queue_id);
             $streamersId = $encoder->getStreamers_id();
@@ -847,13 +850,13 @@ if (!class_exists('Format')) {
             $countResolutions = 0;
             while ($i < count($resolutions)) {
                 $resolution = $resolutions[$i];
-                if ($resolution <= $height) {
+                if ($resolution <= $tierHeight) {
                     $countResolutions++;
                     $lastHeight = $resolution;
                     $destinationFile = Encoder::getTmpFileName($encoder_queue_id, $f->getExtension(), $resolution);
                     if (empty($destinationFile)) {
                         _error_log("Encoder:Format:: getDynamicCommandFromFormat destination file is empty");
-                        continue;
+                        return '';
                     }
                     if (!empty(Format::ENCODING_SETTINGS[$resolution])) {
                         $settings = Format::ENCODING_SETTINGS[$resolution];
@@ -875,23 +878,27 @@ if (!class_exists('Format')) {
                     $framerate = (!empty($videoFramerate[$i])) ? " -r {$videoFramerate[$i]} " : "";
 
                     _error_log("Encoder:Format:: getDynamicCommandFromFormat line=" . __LINE__ . ' settings=' . json_encode($settings));
+                    // the format code scales to {$resolution}: give it the real output height
+                    if (!empty($source['wide'])) {
+                        $resolution = VideoTier::getOutputHeight($pathFileName, $resolution);
+                    }
                     eval("\$command .= \" $code\";");
-                } elseif ($height != $resolution) {
-                    _error_log("Encoder:Format:: getDynamicCommandFromFormat resolution {$resolution} was ignored, your upload file is {$height} we wil not up transcode your video");
+                } else {
+                    _error_log("Encoder:Format:: getDynamicCommandFromFormat skipped {$resolution} above source tier {$tierHeight}");
                     break;
                 }
                 $i++;
             }
 
-            if ((!empty($advancedCustom->saveOriginalVideoResolution) && $lastHeight < $height) || empty($countResolutions)) {
+            if ((!empty($advancedCustom->saveOriginalVideoResolution) && $lastHeight < $tierHeight) || empty($countResolutions)) {
                 // the site only accepts a fixed enum of resolution values (240/360/480/540/720/
                 // 1080/1440/2160) - an arbitrary raw height (e.g. 352) is rejected with
                 // "This resolution is not possible", so always tag/send a value from that enum.
-                $sendResolution = in_array($height, self::getAvailableResolutions(), true)
-                    ? $height
-                    : self::getClosestAvailableResolution($height);
-                if ($sendResolution != $height) {
-                    _error_log("Encoder:Format:: getDynamicCommandFromFormat mapping height {$height} to closest valid resolution {$sendResolution}");
+                $sendResolution = in_array($tierHeight, self::getAvailableResolutions(), true)
+                    ? $tierHeight
+                    : self::getClosestAvailableResolution($tierHeight);
+                if ($sendResolution != $tierHeight) {
+                    _error_log("Encoder:Format:: getDynamicCommandFromFormat mapping tier height {$tierHeight} to closest valid resolution {$sendResolution}");
                 }
                 if (!empty($countResolutions) && $sendResolution == $lastHeight) {
                     // would just re-tag/overwrite the file already generated above for this same
@@ -904,7 +911,15 @@ if (!class_exists('Format')) {
                         return '';
                     }
                     _error_log("Encoder:Format:: getDynamicCommandFromFormat line=" . __LINE__);
-                    $code = ' -codec:v libx264 -movflags faststart -y {$destinationFile} ';
+                    if (!empty($source['wide'])) {
+                        $outputHeight = VideoTier::getOutputHeight($pathFileName, $sendResolution);
+                        if ($outputHeight != $height) {
+                            $command .= " -vf scale=-2:{$outputHeight} ";
+                        }
+                    }
+                    $code = $format_id == 32
+                        ? ' -codec:v libvpx -c:a libvorbis -y {$destinationFile} '
+                        : ' -codec:v libx264 -movflags faststart -y {$destinationFile} ';
                     eval("\$command .= \" $code\";");
                 }
             }
@@ -1092,12 +1107,14 @@ if (!class_exists('Format')) {
             // MP4/WebM) so status_obs always moves past "Uploading preview images..." here,
             // even on paths that have no further stage messages of their own.
             Encoder::nextStage($encoder, "Preparing video encoding...");
+            $builtHLS = false;
             _error_log("AVideo-Encoder Format::exec [$format_id, $pathFileName, $destinationFile, $encoder_queue_id] code=({$fc})");
             if ($format_id == 29 || $format_id == 30) { // it is HLS
                 if (empty($fc) || $format_id == 30) {
                     if (empty($global['disableHLSAudioMultitrack'])) {
                         _error_log("AVideo-Encoder Format::exec use HLSProcessor");
                         $dynamic = HLSProcessor::createHLSWithAudioTracks($pathFileName, $destinationFile, $encoder_queue_id);
+                        $builtHLS = true;
                         _error_log("AVideo-Encoder Format::exec use HLSProcessor Complete");
                     } else {
                         _error_log("AVideo-Encoder Format::exec disableHLSAudioMultitrack");
@@ -1125,8 +1142,13 @@ if (!class_exists('Format')) {
             } elseif ($format_id == 32) { // it is WebM
                 $fc = self::getDynamicCommandFromWebm($pathFileName, $encoder_queue_id);
             }
+            // The multitrack builder already supplied a literal command, including its input path.
             $code = '';
-            eval('$code ="' . addcslashes($fc, '"') . '";');
+            if ($builtHLS) {
+                $code = $fc;
+            } else {
+                eval('$code ="' . addcslashes($fc, '"') . '";');
+            }
 
             $code = replaceFFMPEG($code);
             $code = removeUserAgentIfNotURL($code);

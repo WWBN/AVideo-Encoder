@@ -867,6 +867,8 @@ class Encoder extends ObjectYPT
             $obj->error = empty(filesize($obj->pathFileName));
         }
         if ($obj->error == false && file_exists($obj->pathFileName)) {
+            // An actual download can reuse a previous input path, even with identical file stats.
+            VideoTier::forget($obj->pathFileName);
             //_error_log("downloadFile: success");
             $obj->msg = "We downloaded the file with success";
             $q->setDownloadedFileName($obj->pathFileName);

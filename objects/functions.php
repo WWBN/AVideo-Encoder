@@ -48,8 +48,9 @@ function replaceFFMPEG($cmd)
 {
     $cmd = removeUserAgentIfNotURL($cmd);
     // has to be twice because of the double slashes
-    $cmd = str_replace("\\'", "'", $cmd);
-    $cmd = str_replace("\\'", "'", $cmd);
+    // '\'' is an apostrophe written by escapeshellarg(): removing its slash would end the argument
+    $cmd = preg_replace("/'\\\\''(*SKIP)(*FAIL)|\\\\'/", "'", $cmd);
+    $cmd = preg_replace("/'\\\\''(*SKIP)(*FAIL)|\\\\'/", "'", $cmd);
     if (preg_match('/-user_agent/', $cmd)) {
         return $cmd;
     }
@@ -73,7 +74,12 @@ function get_ffprobe()
     //return 'ffmpeg -headers "User-Agent: '.getSelfUserAgent("FFMPEG").'" ';
     $ffmpeg = 'ffprobe  ';
     if (!empty($global['ffmpeg'])) {
-
+        // dirname() on a whole command can drop the wrapper or the closing quote.
+        // Replace just the executable, preserving PATH lookup and quoted directories.
+        $command = preg_replace('~(^|[\s/\\\\\'"])ffmpeg(\.exe)?([\'"]?)$~i', '$1ffprobe$2$3', trim($global['ffmpeg']), 1, $matched);
+        if ($matched) {
+            return $command . '  ';
+        }
         $dir = dirname($global['ffmpeg']);
 
         $ffmpeg = "{$dir}/{$ffmpeg}";
@@ -1576,6 +1582,24 @@ function argvToLogString(array $argv)
     return implode(' ', array_map('escapeshellarg', array_map('redactPasswordsForLog', array_map('strval', $argv))));
 }
 
+// Splits a trusted configured command such as: nice -n 10 "/opt/ffmpeg tools/ffmpeg"
+function splitCommandArgv($command)
+{
+    preg_match_all('/(?:[^\s\'"\x00]+|"[^"]*"|\'[^\']*\')+/', $command, $tokens);
+    return array_map(function ($token) {
+        return preg_replace_callback('/"([^"]*)"|\'([^\']*)\'/', function ($quoted) {
+            return $quoted[0][0] === '"' ? $quoted[1] : $quoted[2];
+        }, $token);
+    }, $tokens[0]);
+}
+
+// get_ffprobe() as an argument list, keeping a wrapper configured in $global['ffmpeg'].
+function getFFprobeArgv()
+{
+    $ffprobe = trim(get_ffprobe());
+    return is_file($ffprobe) || is_file("{$ffprobe}.exe") ? array($ffprobe) : splitCommandArgv($ffprobe);
+}
+
 /**
  * get_ffmpeg() as an argument list. $global['ffmpeg'] is trusted server configuration (the
  * command to run); quoted path segments are preserved without invoking a shell. The user agent is
@@ -1589,12 +1613,7 @@ function getFFmpegArgv($inputIsURL = true, $ignoreGPU = false)
         if (is_file($ffmpeg)) {
             $argv = array($ffmpeg);
         } else {
-            preg_match_all('/(?:[^\s\'"\x00]+|"[^"]*"|\'[^\']*\')+/', $ffmpeg, $tokens);
-            $argv = array_map(function ($token) {
-                return preg_replace_callback('/"([^"]*)"|\'([^\']*)\'/', function ($quoted) {
-                    return $quoted[0][0] === '"' ? $quoted[1] : $quoted[2];
-                }, $token);
-            }, $tokens[0]);
+            $argv = splitCommandArgv($ffmpeg);
         }
     } else {
         $argv = array('ffmpeg');

@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/VideoTier.php';
+
 class MP4Processor
 {
     
@@ -84,8 +86,7 @@ class MP4Processor
 
     private static function getResolution($pathFileName)
     {
-        $command = get_ffprobe() . " -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 $pathFileName";
-        return (int) shell_exec($command);
+        return VideoTier::getTierHeight($pathFileName);
     }
 
     private static function getClosestResolution($inputResolution, $allowedResolutions)
@@ -105,9 +106,11 @@ class MP4Processor
 
     private static function generateFFmpegCommand($inputFile, $outputFile, $resolution, $encodingSettings)
     {
-        $ffmpeg = get_ffmpeg() . " -i $inputFile " .
+        $outputHeight = VideoTier::getOutputHeight($inputFile, $resolution);
+        $input = VideoTier::ffmpegInputArgument($inputFile);
+        $ffmpeg = get_ffmpeg() . " -i $input " .
             '-preset veryfast '.
-            "-vf scale=-2:$resolution " .
+            "-vf scale=-2:$outputHeight " .
             "-b:v {$encodingSettings['maxrate']}k " .
             "-minrate {$encodingSettings['minrate']}k " .
             "-maxrate {$encodingSettings['maxrate']}k " .

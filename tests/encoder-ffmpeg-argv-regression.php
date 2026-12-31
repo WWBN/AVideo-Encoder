@@ -52,8 +52,27 @@ try {
     foreach (['"/opt/ffmpeg tools/ffmpeg"', "'/opt/ffmpeg tools/ffmpeg'"] as $executable) {
         $global['ffmpeg'] = 'nice -n 10 ' . $executable;
         expectArgv(getFFmpegArgv(false) === ['nice', '-n', '10', '/opt/ffmpeg tools/ffmpeg'], 'Quoted Encoder wrapper path');
+        expectArgv(getFFprobeArgv() === ['nice', '-n', '10', '/opt/ffmpeg tools/ffprobe'], 'Quoted FFprobe wrapper path');
     }
+    $global['ffmpeg'] = 'nice -n 10 ffmpeg';
+    expectArgv(getFFprobeArgv() === ['nice', '-n', '10', 'ffprobe'], 'FFprobe keeps a wrapper and PATH lookup');
+    // The source probe must run through the same wrapper, not look for a program named "nice -n 10 ..."
+    $global['ffmpeg'] = 'nice -n 10 /usr/bin/ffmpeg';
+    expectArgv(getFFprobeArgv() === ['nice', '-n', '10', '/usr/bin/ffprobe'], 'FFprobe keeps the Encoder wrapper');
+    require_once dirname(__DIR__) . '/objects/VideoTier.php';
+    mkdir($testDir . '/media tools');
+    file_put_contents($testDir . '/media tools/ffprobe', '<?php echo json_encode(["streams" => [["codec_type" => "video", "width" => 1920, "height" => 800]]]);');
+    file_put_contents($testDir . '/source.mp4', 'x');
+    $global['ffmpeg'] = '"' . PHP_BINARY . '" -n "' . $testDir . '/media tools/ffmpeg"';
+    $source = VideoTier::getDimensions($testDir . '/source.mp4');
+    expectArgv($source && $source['width'] === 1920 && $source['wide'], 'Source size is read through a configured wrapper');
     unset($global['ffmpeg']);
+    // Literal escapeshellarg() output on Linux, so the check also runs on Windows
+    $quoted = "'/videos/it'\\''s \$1.mp4'";
+    expectArgv(strpos(replaceFFMPEG(replaceFFMPEG("ffmpeg -i {$quoted} -y out.mp4")), " -i {$quoted} -y out.mp4") !== false,
+        'An escaped apostrophe stays inside its argument');
+    expectArgv(strpos(replaceFFMPEG("ffmpeg -vf \\'scale=1:1\\\\' -y out.mp4"), " -vf 'scale=1:1' -y out.mp4") !== false,
+        'Stored format codes still lose their escaped quotes');
     expectArgv(!in_array('-user_agent', getFFmpegArgv(false), true), 'Local input has no user agent');
 
     $url = 'https://example.com/video.mp4?token=~~~&other=1';

@@ -41,11 +41,11 @@ function expectGpu($condition, $message)
     echo "PASS: {$message}\n";
 }
 
-function gpuCommand($videoEncoder, $input = 'in.mp4', $output = 'out.m3u8')
+function gpuCommand($videoEncoder, $videoMap = '0:v', $output = 'out.m3u8')
 {
     $method = new ReflectionMethod('HLSProcessor', 'getFFmpegCommandForResolution');
     $method->setAccessible(true);
-    return $method->invoke(null, $input, 720, 2000, 30, [], 'keyinfo', $output, $videoEncoder);
+    return $method->invoke(null, $videoMap, 720, 2000, 30, [], 'keyinfo', $output, $videoEncoder);
 }
 
 function removeGpuFixture($path)
@@ -124,7 +124,7 @@ try {
         $method->setAccessible(true);
         foreach (['NVENC' => HLSProcessor::NVENC_VIDEO_ENCODER, 'CPU' => HLSProcessor::CPU_VIDEO_ENCODER] as $name => $videoEncoder) {
             Format::removePartialRenditions($destination);
-            exec("ffmpeg -nostdin -i {$input} " . $method->invoke(null, $input, 720, 2000, 30, [], $destination . 'keyinfo', $playlist, $videoEncoder) . " 2>&1", $lines, $exit);
+            exec("ffmpeg -nostdin -i {$input} " . $method->invoke(null, '0:v', 720, 2000, 30, [], $destination . 'keyinfo', $playlist, $videoEncoder) . " 2>&1", $lines, $exit);
             expectGpu($exit === 0, "{$name}: sample encoded");
             $segments = preg_match_all('/^index(\d+)\.ts$/m', file_get_contents($playlist));
             expectGpu($segments >= 4, "{$name}: {$segments} segments");
