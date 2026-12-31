@@ -37,6 +37,29 @@ foreach (['24/1' => 4000, '25/1' => 4000, '30/1' => 4000, '50/1' => 5333, '60/1'
     expectFramerate($bitrate, VideoFramerate::scaleBitrate(4000, $rate), "bitrate at {$rate}");
 }
 
+// Each rendition keeps the family of the source rate: below 720p at most 30 fps, from 720p at most 60 fps
+$renditionRates = [
+    ['24000/1001', 240, '24000/1001'], ['25/1', 360, '25/1'], ['30000/1001', 480, '30000/1001'], ['30', 240, '30'],
+    ['50/1', 480, '25/1'], ['50/1', 720, '50/1'], ['50/1', 1080, '50/1'],
+    ['60000/1001', 360, '30000/1001'], ['60000/1001', 1080, '60000/1001'], ['60/1', 540, '30/1'], ['60/1', 720, '60/1'],
+    ['48/1', 480, '24/1'], ['100/1', 480, '25/1'], ['100/1', 1080, '50/1'], ['120/1', 360, '30/1'], ['120/1', 2160, '60/1'],
+    ['120000/1001', 1080, '60000/1001'],
+];
+foreach ($renditionRates as list($source, $height, $expected)) {
+    expectFramerate($expected, VideoFramerate::forResolution($source, $height), "{$source} source at {$height}p");
+}
+// 25 fps must never become 30 fps: that repeats frames and the movement stutters
+foreach ([240, 360, 480, 540, 720, 1080, 1440, 2160] as $height) {
+    $rate = VideoFramerate::toFloat(VideoFramerate::forResolution('50/1', $height));
+    expectFramerate(true, in_array($rate, [25.0, 50.0], true), "50 fps source stays in the 25/50 family at {$height}p");
+}
+expectFramerate(4000, VideoFramerate::scaleBitrate(4000, VideoFramerate::forResolution('60/1', 480)), 'low resolutions keep their bitrate');
+
+expectFramerate('29.970', VideoFramerate::toPlaylistAttribute('30000/1001'), 'FRAME-RATE for 29.97 fps');
+expectFramerate('50.000', VideoFramerate::toPlaylistAttribute('50/1'), 'FRAME-RATE for 50 fps');
+expectFramerate('30.000', VideoFramerate::toPlaylistAttribute('30'), 'FRAME-RATE for the default');
+expectFramerate('', VideoFramerate::toPlaylistAttribute('0/0'), 'no FRAME-RATE when unknown');
+
 $method = new ReflectionMethod('HLSProcessor', 'getFFmpegCommandForResolution');
 $method->setAccessible(true);
 $sample = sys_get_temp_dir() . '/encoder-framerate-' . bin2hex(random_bytes(8)) . '.mp4';

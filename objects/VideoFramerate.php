@@ -11,6 +11,10 @@ class VideoFramerate
     const MAX = 120;
     // The bitrates of Format::ENCODING_SETTINGS are meant for this rate
     const BITRATE_REFERENCE = 30;
+    // Renditions from this height may use more than 30 fps
+    const HIGH_FRAMERATE_MIN_HEIGHT = 720;
+    const LOW_RESOLUTION_MAX = 30;
+    const HIGH_RESOLUTION_MAX = 60;
     const STANDARD = ['24000/1001', '24/1', '25/1', '30000/1001', '30/1', '48/1', '50/1', '60000/1001', '60/1', '100/1', '120000/1001', '120/1'];
 
     public static function toFloat($rate)
@@ -55,6 +59,49 @@ class VideoFramerate
             }
         }
         return abs(self::toFloat($closest) - $average) <= $average * 0.02 ? $closest : $stream['avg_frame_rate'];
+    }
+
+    /**
+     * Frame rate for one HLS rendition. Below 720p the rate is at most 30 fps and from 720p at most 60 fps,
+     * because small screens gain little from more frames and many devices cannot decode high rates.
+     * The source rate is divided by a whole number (50 -> 25, 59.94 -> 29.97, 120 -> 30), never changed to
+     * another family: 25 fps converted to 30 fps repeats frames and the movement stutters.
+     */
+    public static function forResolution($rate, $height)
+    {
+        $value = self::toFloat($rate);
+        $max = $height >= self::HIGH_FRAMERATE_MIN_HEIGHT ? self::HIGH_RESOLUTION_MAX : self::LOW_RESOLUTION_MAX;
+        if ($value <= 0) {
+            return $rate;
+        }
+        // round() keeps 59.94 / 60 or 29.97 / 30 from counting as more than the maximum
+        $divisor = (int) ceil(round($value / $max, 3));
+        if ($divisor <= 1) {
+            return $rate;
+        }
+        $parts = explode('/', (string) $rate);
+        $numerator = (int) round(floatval($parts[0]));
+        $denominator = (int) round(floatval($parts[1] ?? 1)) * $divisor;
+        if ($numerator <= 0 || $denominator <= 0 || floatval($parts[0]) != $numerator) {
+            return $max . '/1';
+        }
+        $gcd = self::gcd($numerator, $denominator);
+        return ($numerator / $gcd) . '/' . ($denominator / $gcd);
+    }
+
+    /** Value for the FRAME-RATE attribute of the HLS master playlist, e.g. 29.970 */
+    public static function toPlaylistAttribute($rate)
+    {
+        $value = self::toFloat($rate);
+        return $value > 0 ? sprintf('%.3f', $value) : '';
+    }
+
+    private static function gcd($a, $b)
+    {
+        while ($b !== 0) {
+            list($a, $b) = [$b, $a % $b];
+        }
+        return $a;
     }
 
     /** More frames need more data for the same picture quality: x1.33 at 50 fps, x1.5 from 60 fps. */
