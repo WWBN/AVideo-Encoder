@@ -202,6 +202,24 @@
     margin-bottom: 20px;
 }
 
+.monitor-jobs .version-card-heading {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.monitor-jobs .monitor-retry-all {
+    margin-inline-start: auto;
+    white-space: nowrap;
+}
+
+.monitor-jobs .monitor-retry-all:focus-visible,
+#monitorJobsHeading:focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 3px;
+}
+
 .monitor-jobs .table-responsive {
     max-height: 480px;
     overflow-y: auto;
@@ -338,6 +356,13 @@
 }
 
 @media (max-width: 767px) {
+    .monitor-jobs .monitor-retry-all {
+        flex: 0 0 100%;
+        width: 100%;
+        min-height: 44px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
     .monitor-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .monitor-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .monitor-strip > div:nth-child(3) { border-left: 0; }
