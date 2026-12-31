@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/VideoFramerate.php';
+
 class HLSProcessor
 {
     const CPU_VIDEO_ENCODER = '-c:v h264';
@@ -67,7 +69,9 @@ class HLSProcessor
         $encoderConfig = Format::loadEncoderConfiguration($streamersId);
         $resolutions = $encoderConfig['resolutions'];
         $bandwidth = $encoderConfig['bandwidth'];
-        $videoFramerate = $encoderConfig['videoFramerate'];
+        // Frame rate of the source; each rendition uses it or a whole fraction of it (see VideoFramerate::forResolution)
+        $sourceFramerate = VideoFramerate::get($pathFileName);
+        _error_log("HLSProcessor: createHLSWithAudioTracks source frame rate: {$sourceFramerate}");
         $parts = pathinfo($destinationFile);
         $destinationFile = "{$parts["dirname"]}/{$parts["filename"]}/";
 
@@ -158,15 +162,15 @@ class HLSProcessor
             if ($resolution >= $value) {
                 _error_log("HLSProcessor: createHLSWithAudioTracks Resolution found: {$value}");
                 $encodingSettings = Format::ENCODING_SETTINGS[$value];
-                $rate = $encodingSettings['maxrate']; // Use the maxrate from ENCODING_SETTINGS
-                $framerate = isset($videoFramerate[$key]) && $videoFramerate[$key] > 0 ? $videoFramerate[$key] : 30;
+                $framerate = VideoFramerate::forResolution($sourceFramerate, $value);
+                $rate = VideoFramerate::scaleBitrate($encodingSettings['maxrate'], $framerate); // Use the maxrate from ENCODING_SETTINGS
                 $dir = $destinationFile . "res{$value}/";
                 mkdir($dir);
                 $outputFile = "{$dir}index.m3u8";
 
                 // Add resolution playlist entry to the master playlist
                 $width = self::getScaledWidth($pathFileName, $value);
-                $masterPlaylist .= "#EXT-X-STREAM-INF:BANDWIDTH=" . ($rate * 1000) . ",RESOLUTION={$width}x{$value}{$audioAttr}" . PHP_EOL;
+                $masterPlaylist .= "#EXT-X-STREAM-INF:BANDWIDTH=" . ($rate * 1000) . ",RESOLUTION={$width}x{$value}" . self::getFrameRateAttribute($framerate) . "{$audioAttr}" . PHP_EOL;
 
                 $masterPlaylist .= "res{$value}/index.m3u8" . PHP_EOL;
 
@@ -186,15 +190,15 @@ class HLSProcessor
             _error_log("HLSProcessor: createHLSWithAudioTracks Using fallback resolution: {$fallbackResolution}p (user allowed resolutions: " . json_encode($resolutions) . ")");
 
             $encodingSettings = Format::ENCODING_SETTINGS[$fallbackResolution];
-            $rate = $encodingSettings['maxrate']; // Use the maxrate from ENCODING_SETTINGS
-            $framerate = isset($videoFramerate[0]) && $videoFramerate[0] > 0 ? $videoFramerate[0] : 30;
+            $framerate = VideoFramerate::forResolution($sourceFramerate, $fallbackResolution);
+            $rate = VideoFramerate::scaleBitrate($encodingSettings['maxrate'], $framerate); // Use the maxrate from ENCODING_SETTINGS
             $dir = $destinationFile . "res{$fallbackResolution}/";
             mkdir($dir);
             $outputFile = "{$dir}index.m3u8";
 
             // Add resolution playlist entry to the master playlist
             $width = self::getScaledWidth($pathFileName, $fallbackResolution);
-            $masterPlaylist .= "#EXT-X-STREAM-INF:BANDWIDTH=" . ($rate * 1000) . ",RESOLUTION={$width}x{$fallbackResolution}{$audioAttr}" . PHP_EOL;
+            $masterPlaylist .= "#EXT-X-STREAM-INF:BANDWIDTH=" . ($rate * 1000) . ",RESOLUTION={$width}x{$fallbackResolution}" . self::getFrameRateAttribute($framerate) . "{$audioAttr}" . PHP_EOL;
 
             $masterPlaylist .= "res{$fallbackResolution}/index.m3u8" . PHP_EOL;
 
@@ -214,6 +218,13 @@ class HLSProcessor
         self::setStage($encoder, "Starting video encoding (HLS, {$resolutionsFound} resolution(s))...");
 
         return array($destinationFile, $ffmpegCommand);
+    }
+
+    // FRAME-RATE lets players skip a rendition they cannot decode; players that do not know it ignore it
+    private static function getFrameRateAttribute($framerate)
+    {
+        $value = VideoFramerate::toPlaylistAttribute($framerate);
+        return $value === '' ? '' : ",FRAME-RATE={$value}";
     }
 
     // FFmpeg Command Generation for HLS with Audio Tracks for a Specific Resolution
