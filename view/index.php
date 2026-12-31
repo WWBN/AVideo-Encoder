@@ -793,6 +793,46 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                 }
 
                 var checkProgressTimeout = 2000; //2 seconds while something is actively downloading/encoding
+                var queueWaitLabels = <?php echo json_encode([
+                    'position' => __('Position %s of %s'),
+                    'short' => __('under a minute'),
+                    'minutes' => __('%s min'),
+                    'hours' => __('%s h %s min'),
+                    'estimate' => __('Estimated wait')
+                ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+
+                function formatQueueWait(seconds) {
+                    if (!Number.isSafeInteger(seconds) || seconds <= 0) {
+                        return '';
+                    }
+                    if (seconds < 60) {
+                        return '~' + queueWaitLabels.short;
+                    }
+                    const minutes = Math.round(seconds / 60);
+                    if (minutes < 60) {
+                        return '~' + queueWaitLabels.minutes.replace('%s', minutes);
+                    }
+                    return '~' + queueWaitLabels.hours.replace('%s', Math.floor(minutes / 60)).replace('%s', minutes % 60);
+                }
+
+                function updateQueueWait(card, item) {
+                    const position = item.queue_position;
+                    const total = item.queue_waiting_total;
+                    const waiting = typeof item.status === 'string' && item.status.toLowerCase() === 'queue'
+                        && Number.isSafeInteger(position) && position > 0
+                        && Number.isSafeInteger(total) && total >= position;
+                    const wait = waiting ? formatQueueWait(item.queue_wait_seconds) : '';
+                    let label = waiting ? queueWaitLabels.position.replace('%s', position).replace('%s', total) : '';
+                    if (wait) {
+                        label += ' · ' + wait;
+                    }
+                    const badge = card.find('.queue-position');
+                    if (badge.text() !== label) {
+                        badge.text(label);
+                    }
+                    badge.attr('title', wait ? queueWaitLabels.estimate : null).toggle(!!label);
+                }
+
                 function checkProgress() {
                     $.ajax({
                         url: 'status?<?php echo getPHPSessionIDURL(); ?>',
@@ -801,6 +841,15 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                         },
                         success: function(response) {
                             updateQueueSummary(response.queue_list);
+                            // A finished job can leave the active list between two polls.
+                            const visibleCards = new Set(response.queue_list.map(function(item) {
+                                return 'encodeProgress' + item.id;
+                            }));
+                            $('#encoding .queue-item-status-queue').each(function() {
+                                if (!visibleCards.has(this.id)) {
+                                    updateQueueWait($(this), {});
+                                }
+                            });
                             if (response.queue_list.length) {
                                 for (i = 0; i < response.queue_list.length; i++) {
                                     const item = response.queue_list[i];
@@ -809,6 +858,7 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                                     } else {
                                         createQueueItem(item, response.queue_list[i - 1]);
                                     }
+                                    updateQueueWait($('#encodeProgress' + item.id), item);
                                 }
                             }
 
