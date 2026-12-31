@@ -52,7 +52,7 @@ $monitorStopped = !$monitorReport['tablesMissing'] && ($monitorAge < 0 || $monit
 $monitorInstall = 'sudo ' . getPHP() . ' ' . $global['systemRootPath'] . 'install/installCron.php';
 $monitorIssueTexts = [
     EncoderMonitor::ISSUE_UNREACHABLE => __('did not answer. Its alerts are paused for an hour.'),
-    EncoderMonitor::ISSUE_NO_ENDPOINT => __('does not receive encoder alerts yet. Update AVideo on that site.'),
+    EncoderMonitor::ISSUE_NO_ENDPOINT => __('does not receive encoder alerts yet. Update the software of that site.'),
     EncoderMonitor::ISSUE_REJECTED => __('refused the alert. Check the encoder account and its permissions on that site.'),
     EncoderMonitor::ISSUE_EMAIL_FAILED => __('accepted the alert request but could not send the email. Check the SMTP settings on that site.'),
 ];
@@ -76,7 +76,7 @@ $monitorIssueTexts = [
             <?php printf(__('Its last run failed %s minutes ago:'), intval($monitorReport['lastError']['age'])); ?>
             <code><?php echo htmlspecialchars($monitorReport['lastError']['message'], ENT_QUOTES, 'UTF-8'); ?></code>
         <?php } ?>
-        <?php echo __('Stuck or failed videos are not detected, and their owners on every AVideo site served by this encoder are not notified.'); ?>
+        <?php echo __('Stuck or failed videos are not detected, and their owners on every site served by this encoder are not notified.'); ?>
         <?php if ($monitorStopped) { ?>
             <hr style="margin: 10px 0;">
             <?php echo __('Run this once on the server as root. In Docker, run it inside the encoder container:'); ?>

@@ -96,7 +96,7 @@ $reasonLabels = [
 ];
 $issueLabels = [
     EncoderMonitor::ISSUE_UNREACHABLE => $tr('Did not answer. Its alerts are paused for an hour.'),
-    EncoderMonitor::ISSUE_NO_ENDPOINT => $tr('Does not receive encoder alerts yet. Update AVideo on that site.'),
+    EncoderMonitor::ISSUE_NO_ENDPOINT => $tr('Does not receive encoder alerts yet. Update the software of that site.'),
     EncoderMonitor::ISSUE_REJECTED => $tr('Refused the alert. Check the encoder account and its permissions on that site.'),
     EncoderMonitor::ISSUE_EMAIL_FAILED => $tr('Accepted the alert request but could not send the email. Check the SMTP settings on that site.'),
 ];
@@ -248,7 +248,7 @@ $settings = [
         </section>
         <section class="panel panel-default version-card">
             <div class="version-card-heading">
-                <h3><i class="fas fa-globe" aria-hidden="true"></i> <?php echo $esc($tr('AVideo sites')); ?></h3>
+                <h3><i class="fas fa-globe" aria-hidden="true"></i> <?php echo $esc($tr('Connected sites')); ?></h3>
                 <span class="version-pill text-<?php echo empty($report['streamerIssues']) ? 'success' : 'warning'; ?>">
                     <?php echo $esc(empty($report['streamerIssues']) ? $tr('No pending delivery failures') : sprintf($tr('%d with problems'), count($report['streamerIssues']))); ?>
                 </span>

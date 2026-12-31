@@ -33,7 +33,7 @@ $encoderVersionLabels['View changes'] = __('View changes');
 <div class="version-dashboard version-dashboard-compact" id="encoderSoftwareVersion">
     <div class="version-toolbar">
         <p class="version-eyebrow"><i class="fas fa-code-branch" aria-hidden="true"></i> Encoder <span aria-hidden="true">/</span> <?php echo __('Updates & versions'); ?></p>
-        <span class="version-source text-muted"><i class="fab fa-github" aria-hidden="true"></i> WWBN/AVideo-Encoder &middot; master</span>
+        <span class="version-source text-muted"><i class="fab fa-github" aria-hidden="true"></i> GitHub &middot; master</span>
     </div>
     <section class="panel panel-default version-hero" aria-label="<?php echo $escapeVersion(__('Code update status')); ?>">
         <div class="version-hero-glow text-muted" data-version-tone aria-hidden="true"></div>
