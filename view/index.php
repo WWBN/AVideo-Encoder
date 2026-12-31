@@ -67,6 +67,8 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
     include __DIR__ . '/index.header.php';
     if ($showSignIn) { ?>
         <link rel="stylesheet" href="<?php echo $global['webSiteRootURL']; ?>view/css/signIn.css?<?php echo filemtime(__DIR__ . '/css/signIn.css'); ?>" />
+    <?php } elseif (Login::isAdmin()) { ?>
+        <link rel="stylesheet" href="<?php echo $global['webSiteRootURL']; ?>view/css/admin.css?<?php echo filemtime($global['systemRootPath'] . 'view/css/admin.css'); ?>" />
     <?php } ?>
 </head>
 
@@ -480,19 +482,21 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                             <?php
                             if (Login::isAdmin()) {
                             ?>
-                                <div id="streamers" class="tab-pane fade">
-                                    <div class="alert alert-info">
-                                        <i class="fas fa-info-circle"></i>
-                                        <?php echo __('Sites that have logged into this encoder. Lower priority numbers are processed first; Admin streamers can manage other streamers here.'); ?>
+                                <div id="streamers" class="tab-pane fade encoder-admin">
+                                    <div class="admin-heading">
+                                        <h2><?php echo __('Streamers'); ?></h2>
+                                        <span id="streamerFeedback" role="status" aria-live="polite"><?php echo __('Changes are saved automatically.'); ?></span>
                                     </div>
-                                    <table id="gridStreamer" class="table table-condensed table-hover table-striped">
+                                    <p id="streamerHint"><?php echo __('Lower numbers are processed first.'); ?> <?php echo __('Admins can manage all sites on this encoder.'); ?></p>
+                                    <table id="gridStreamer" class="table table-hover" aria-describedby="streamerHint">
+                                        <caption class="sr-only"><?php echo __('Streamers'); ?></caption>
                                         <thead>
                                             <tr>
-                                                <th data-column-id="siteURL" data-formatter="text" data-width="40%"><?php echo __('URL'); ?></th>
-                                                <th data-column-id="user" data-formatter="text" data-width="30%"><?php echo __('User'); ?></th>
-                                                <th data-column-id="priority" data-formatter="priority" data-width="15%"><?php echo __('Priority'); ?></th>
-                                                <th data-column-id="isAdmin" data-formatter="admin" data-width="15%"><?php echo __('Admin'); ?></th>
-                                                <th data-column-id="commands" data-formatter="commands" data-sortable="false" data-width="100px"></th>
+                                                <th data-column-id="siteURL" data-formatter="text"><?php echo __('Streamer Site'); ?></th>
+                                                <th data-column-id="user" data-formatter="text"><?php echo __('User'); ?></th>
+                                                <th data-column-id="priority" data-formatter="priority" data-width="134px"><?php echo __('Priority'); ?></th>
+                                                <th data-column-id="isAdmin" data-formatter="admin" data-width="112px"><?php echo __('Admin'); ?></th>
+                                                <th data-column-id="commands" data-formatter="commands" data-sortable="false" data-width="74px"><?php echo __('Actions'); ?></th>
                                             </tr>
                                         </thead>
                                     </table>
@@ -1210,7 +1214,17 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                         $('#files').find('input:checkbox').prop('checked', false);
                     });
 
+                    function adminFeedback(selector, saved) {
+                        var message = saved ? <?php echo json_encode(__('Changes saved.')); ?> : <?php echo json_encode(__('Could not save changes. Please try again.')); ?>;
+                        $(selector).toggleClass('text-danger', !saved).toggleClass('text-success', saved).text(message);
+                    }
+
+                    $('#config').on('input change', 'input, textarea, select', function() {
+                        $('#configFeedback').removeClass('text-danger text-success').text(<?php echo json_encode(__('Unsaved changes')); ?>);
+                    });
+
                     $('#saveConfig').click(function() {
+                        var button = $(this).prop('disabled', true);
                         modal.showPleaseWait();
                         var formats = new Array();
                         var count = 0;
@@ -1235,12 +1249,16 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                                 "resolutions": resolutions,
                                 "csrfToken": <?php echo json_encode(getEncoderAdminCSRFToken()); ?>
                             },
-                            xhrFields: {
-                                //withCredentials: true
-                            },
                             type: 'post',
+                            dataType: 'json',
                             success: function(response) {
-                                console.log(response);
+                                adminFeedback('#configFeedback', !!response && response.error === false);
+                            },
+                            error: function() {
+                                adminFeedback('#configFeedback', false);
+                            },
+                            complete: function() {
+                                button.prop('disabled', false);
                                 modal.hidePleaseWait();
                             }
                         });
@@ -1551,91 +1569,107 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
 
                     var gridStreamer = encoderDataTable("#gridStreamer", {
                         url: "streamers.json?<?php echo getPHPSessionIDURL(); ?>",
+                        options: {
+                            autoWidth: false,
+                            dom: '<"log-toolbar"<"log-toolbar-actions"B><"log-toolbar-length"l><"log-toolbar-search"f>>rt<"log-footer"ip>',
+                            columnDefs: [
+                                { targets: [0, 1], className: 'streamer-name' },
+                                { targets: 4, className: 'streamer-actions' }
+                            ],
+                            language: {
+                                search: "<?php echo __('Search'); ?>",
+                                searchPlaceholder: "<?php echo __('Streamer Site'); ?>",
+                                lengthMenu: "<?php echo __('Show _MENU_ entries'); ?>",
+                                info: "<?php echo __('Showing _START_ to _END_ of _TOTAL_ entries'); ?>",
+                                infoEmpty: "<?php echo __('No entries to display'); ?>",
+                                infoFiltered: '',
+                                emptyTable: "<?php echo __('No entries to display'); ?>",
+                                zeroRecords: "<?php echo __('No entries to display'); ?>",
+                                paginate: {previous: "<?php echo __('Previous'); ?>", next: "<?php echo __('Next'); ?>"}
+                            }
+                        },
                         formatters: {
                             "text": function(column, row) {
-                                return escapeHTML(row[column.id]);
+                                var site = column.id === 'siteURL';
+                                return '<span class="streamer-identity' + (site ? ' streamer-site' : '') + '"><i aria-hidden="true" class="fas ' +
+                                    (site ? 'fa-globe' : 'fa-user') + '"></i><span>' + escapeHTML(row[column.id]) + '</span></span>';
                             },
                             "priority": function(column, row) {
-                                var tag = "<select class='priority form-control' rowId='" + row.id + "'>";
-                                for (i = 1; i <= 10; i++) {
-                                    var selected = "";
-                                    if (row.priority == i) {
-                                        selected = "selected";
-                                    }
-                                    tag += "<option value='" + i + "' " + selected + ">" + i + "</option>";
+                                var tag = "<label class='streamer-field'><span><?php echo __('Priority'); ?></span><select class='priority form-control' rowId='" + Number(row.id) + "'>";
+                                for (var i = 1; i <= 10; i++) {
+                                    tag += "<option value='" + i + "' " + (Number(row.priority) === i ? "selected" : "") + ">" + i + "</option>";
                                 }
-                                tag += "</select>";
-                                return tag;
+                                return tag + "</select></label>";
                             },
                             "admin": function(column, row) {
-                                var tag = "<select class='isAdmin form-control' rowId='" + row.id + "'>";
-                                tag += "<option value='1' " + (row.isAdmin == "1" ? "selected" : "") + "><?php echo __('Yes'); ?></option>";
-                                tag += "<option value='0' " + (row.isAdmin == "1" ? "" : "selected") + "><?php echo __('No'); ?></option>";
-                                tag += "</select>";
-                                return tag;
+                                var tag = "<label class='streamer-field'><span><?php echo __('Admin'); ?></span><select class='isAdmin form-control' rowId='" + Number(row.id) + "'>";
+                                tag += "<option value='1' " + (Number(row.isAdmin) === 1 ? "selected" : "") + "><?php echo __('Yes'); ?></option>";
+                                tag += "<option value='0' " + (Number(row.isAdmin) === 1 ? "" : "selected") + "><?php echo __('No'); ?></option>";
+                                return tag + "</select></label>";
                             },
-                            "commands": function(column, row) {
-                                var deleteBtn = '<button type="button" class="btn btn-danger command-delete" data-toggle="tooltip" title="<?php echo __('Delete Queue'); ?>"><span class="glyphicon glyphicon-trash" aria-hidden="true"></span></button>';
-
-                                return deleteBtn;
+                            "commands": function() {
+                                return '<button type="button" class="btn btn-default command-delete" title="<?php echo __('Remove streamer'); ?>"><i class="fas fa-trash-alt" aria-hidden="true"></i><span class="sr-only"><?php echo __('Remove streamer'); ?></span></button>';
                             }
                         }
                     }).on("draw.dt", function() {
-                        gridStreamer.find(".command-delete").off("click.encoderTable").on("click.encoderTable", function(e) {
-                            modal.showPleaseWait();
-                            var row = $("#gridStreamer").DataTable().row($(this).closest("tr")).data();
-                            console.log(row);
-                            $.ajax({
-                                url: 'removeStreamer?<?php echo getPHPSessionIDURL(); ?>',
-                                data: {
-                                    "id": row.id
-                                },
-                                xhrFields: {
-                                    //withCredentials: true
-                                },
-                                type: 'post',
-                                success: function(response) {
-                                    $("#gridStreamer").DataTable().ajax.reload(null, false);
-                                    modal.hidePleaseWait();
-                                }
+                        gridStreamer.find('tbody tr').each(function() {
+                            var row = gridStreamer.DataTable().row(this).data();
+                            if (!row) {
+                                return;
+                            }
+                            var account = row.user + ' · ' + row.siteURL;
+                            $(this).find('.streamer-field').each(function() {
+                                $(this).find('select').attr('aria-label', $(this).find('span').text() + ' · ' + account);
                             });
+                            $(this).find('.command-delete').attr('aria-label', <?php echo json_encode(__('Remove streamer')); ?> + ' · ' + account);
                         });
+                    });
 
-                        gridStreamer.find(".priority").off("change.encoderTable").on("change.encoderTable", function(e) {
-                            modal.showPleaseWait();
-                            $.ajax({
-                                url: 'priority?<?php echo getPHPSessionIDURL(); ?>',
-                                data: {
-                                    "id": $(this).attr('rowId'),
-                                    "priority": $(this).val()
-                                },
-                                xhrFields: {
-                                    //withCredentials: true
-                                },
-                                type: 'post',
-                                success: function(response) {
-                                    modal.hidePleaseWait();
-                                }
-                            });
+                    function saveStreamer(url, data) {
+                        modal.showPleaseWait();
+                        $.ajax({
+                            url: url,
+                            data: data,
+                            type: 'post',
+                            dataType: 'json',
+                            success: function(result) {
+                                adminFeedback('#streamerFeedback', result === true || Number(result) > 0);
+                            },
+                            error: function() {
+                                adminFeedback('#streamerFeedback', false);
+                            },
+                            complete: function() {
+                                modal.hidePleaseWait();
+                                gridStreamer.DataTable().ajax.reload(null, false);
+                            }
                         });
+                    }
 
-                        gridStreamer.find(".isAdmin").off("change.encoderTable").on("change.encoderTable", function(e) {
-                            modal.showPleaseWait();
-                            $.ajax({
-                                url: 'isAdmin?<?php echo getPHPSessionIDURL(); ?>',
-                                data: {
-                                    "id": $(this).attr('rowId'),
-                                    "isAdmin": $(this).val(),
-                                    "csrfToken": <?php echo json_encode(getEncoderAdminCSRFToken()); ?>
-                                },
-                                xhrFields: {
-                                    //withCredentials: true
-                                },
-                                type: 'post',
-                                success: function(response) {
-                                    modal.hidePleaseWait();
-                                }
-                            });
+                    gridStreamer.on('change.encoderTable', '.priority', function() {
+                        saveStreamer('priority?<?php echo getPHPSessionIDURL(); ?>', {
+                            "id": $(this).attr('rowId'),
+                            "priority": $(this).val()
+                        });
+                    });
+                    gridStreamer.on('change.encoderTable', '.isAdmin', function() {
+                        saveStreamer('isAdmin?<?php echo getPHPSessionIDURL(); ?>', {
+                            "id": $(this).attr('rowId'),
+                            "isAdmin": $(this).val(),
+                            "csrfToken": <?php echo json_encode(getEncoderAdminCSRFToken()); ?>
+                        });
+                    });
+                    gridStreamer.on('click.encoderTable', '.command-delete', function() {
+                        var row = gridStreamer.DataTable().row($(this).closest('tr')).data();
+                        swal({
+                            title: <?php echo json_encode(__('Remove streamer?')); ?>,
+                            text: row.user + ' · ' + row.siteURL + '\n\n' + <?php echo json_encode(__('This can also remove the associated queue entries.')); ?>,
+                            icon: 'warning',
+                            buttons: [<?php echo json_encode(__('Cancel')); ?>, <?php echo json_encode(__('Delete')); ?>],
+                            dangerMode: true
+                        }).then(function(confirmed) {
+                            if (confirmed) {
+                                saveStreamer('removeStreamer?<?php echo getPHPSessionIDURL(); ?>', {id: row.id});
+                            }
                         });
                     });
                     <?php } ?>
