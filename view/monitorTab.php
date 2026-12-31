@@ -34,6 +34,45 @@ $(function () {
         var tone = $('#encoderMonitorDashboard').attr('data-health-tone') || 'muted';
         tab.find('.monitor-tab-dot').attr('class', 'monitor-tab-dot text-' + tone);
     }
+    var openJobs = new Set();
+    function showDetails(button, open) {
+        var panel = document.getElementById(button.getAttribute('aria-controls'));
+        if (!panel) { return; }
+        panel.hidden = !open;
+        button.setAttribute('aria-expanded', String(open));
+        button.textContent = open ? button.dataset.hide : button.dataset.details;
+        if (open) {
+            openJobs.add(button.dataset.job);
+        } else {
+            openJobs.delete(button.dataset.job);
+        }
+    }
+    function restoreDetails(focusId) {
+        openJobs.forEach(function (id) {
+            var button = document.getElementById('monitor-toggle-' + id);
+            if (button) {
+                showDetails(button, true);
+            } else {
+                openJobs.delete(id);
+            }
+        });
+        if (focusId && isOpen()) {
+            document.getElementById(focusId)?.focus({preventScroll: true});
+        }
+    }
+    $(document).on('click', '.monitor-details-toggle', function () {
+        showDetails(this, this.getAttribute('aria-expanded') !== 'true');
+    });
+    $(document).on('click', '[data-monitor-download]', function () {
+        var blob = new Blob([this.dataset.monitorDownload], {type: 'text/plain;charset=utf-8'});
+        var link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = this.dataset.filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
+    });
     function refresh(manual) {
         if (loading || retrying) { return; }
         loading = true;
@@ -41,7 +80,20 @@ $(function () {
         $('#monitorRetryAll').prop('disabled', true);
         $('#encoderMonitorRefresh').prop('disabled', true).find('i').addClass('fa-spin');
         return $.ajax({url: url, dataType: 'html', cache: false, timeout: 30000}).done(function (html) {
+            var focused = document.activeElement;
+            var focusId = focused.matches('.monitor-details-toggle, .monitor-details button, .monitor-details-text') ? focused.id : '';
+            var tableScroll = $('.monitor-jobs .table-responsive').scrollTop();
+            var logScroll = new Map();
+            $('.monitor-details:not([hidden]) .monitor-details-text').each(function () {
+                if (this.scrollTop) { logScroll.set(this.id, this.scrollTop); }
+            });
             $('#encoderMonitorDashboard').replaceWith(html);
+            restoreDetails(focusId);
+            logScroll.forEach(function (top, id) {
+                var log = document.getElementById(id);
+                if (log) { log.scrollTop = top; }
+            });
+            if (tableScroll) { $('.monitor-jobs .table-responsive').scrollTop(tableScroll); }
             updateDot();
         }).fail(function () {
             if (manual) { window.avideoToastError?.(failedText); }
