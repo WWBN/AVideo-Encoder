@@ -48,7 +48,8 @@ namespace {
     file_put_contents($sessionCredsDir . '/locale/function.php', "<?php\n");
     foreach (['objects/Login.php', 'objects/Streamer.php', 'objects/LocalEncoderPromotion.php', 'view/localEncoder.php',
         'view/index.php', 'view/index.header.php', 'view/index_shareVideos.php', 'view/index_configurations.php',
-        'view/jquery-file-upload/form.php', 'view/js/encoderDataTable.js', 'view/css/update.css', 'view/css/monitor.css'] as $file) {
+        'view/jquery-file-upload/form.php', 'view/js/encoderDataTable.js', 'view/css/update.css', 'view/css/monitor.css',
+        'view/css/signIn.css'] as $file) {
         copy(dirname(__DIR__) . '/' . $file, $sessionCredsDir . '/' . $file);
     }
     $global = ['tablesPrefix' => '', 'webSiteRootURL' => 'https://encoder.invalid/', 'disableSSLVerification' => false];
@@ -105,6 +106,10 @@ namespace {
     // The address the autocomplete posts to, read back from the rendered JavaScript.
     function autocompleteURL($html) {
         return preg_match('/url:\s*("[^"]*")/', $html, $match) ? json_decode($match[1]) : '';
+    }
+    function renderedThemes($html) {
+        preg_match_all('~<link\b[^>]*href="([^"]*view/theme\.css\.php)"~', $html, $matches);
+        return $matches[1];
     }
     function renderManagerIndex() {
         $_SESSION['login']->isStreamerAdmin = true;
@@ -261,7 +266,7 @@ namespace {
         expectSessionSite(strpos($select, '<option value="7">Arts &amp; Crafts/&lt;Jazz&gt; &quot;Live&quot;</option>') !== false,
             'Mixed parent and child category names stay text');
 
-        // The Streamer button supplies encoded credentials. Only a configured destination submits on page load.
+        // A link alone still needs an explicitly configured destination to submit on page load.
         foreach ([
             ['public', '', '', $siteB, false],
             ['blank', " \r\n ", '', $siteB, false],
@@ -283,10 +288,87 @@ namespace {
                 && strpos($html, 'value="bob" required') !== false && strpos($html, 'value="encoded-b"') !== false
                 && strpos($html, 'var encodedPass = true;') !== false, "$case link logs off and prefills the correct form");
             expectSessionSite((strpos($html, "$('#loginForm').submit()") !== false) === $submit
+                && (strpos($html, 'id="loginForm" hidden') !== false) === $submit
                 && (strpos($html, "$('#mainButton').focus()") !== false) === !$submit
                 && (strpos($html, 'Check the Streamer Site, then click Sign in.') !== false) === !$submit,
                 "$case link uses the expected confirmation policy");
+            $logo = rtrim($forced ?: $requested, '/') . '/videos/userPhoto/logo.png';
+            expectSessionSite($submit ? strpos($html, 'src="' . $logo . '"') !== false : strpos($html, 'id="signInLogo"') === false,
+                "$case link only uses the automatic sign-in site's custom logo");
+            if ($submit) {
+                expectSessionSite(renderedThemes($html) === [rtrim($forced ?: $requested, '/') . '/view/theme.css.php'],
+                    "$case link uses only the selected Streamer's theme while signing in");
+            }
         }
+        // The upload menu posts the site and both credentials together. An open Encoder can
+        // recognize its own origin without trusting every site that posts a form to it.
+        $encoderOrigin = 'https://encoder.invalid';
+        $global['webSiteRootURL'] = $encoderOrigin . '/Encoder/';
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        foreach ([
+            ['upload menu', $encoderOrigin, $encoderOrigin . '/', '', true],
+            ['subdirectory', $encoderOrigin, $encoderOrigin . '/studio/', '', true],
+            ['explicit default port', $encoderOrigin, 'https://encoder.invalid:443/', '', true],
+            ['separate configured Streamer', 'https://b.invalid', $siteB, $siteB, true],
+            ['second configured Streamer', 'https://b.invalid', $siteB, "$siteA\n$siteB", true],
+            ['other Streamer on an open Encoder', 'https://b.invalid', $siteB, '', false],
+            ['other form origin', 'https://b.invalid', $encoderOrigin . '/', '', false],
+            ['other destination', $encoderOrigin, $siteB, '', false],
+            ['other port', $encoderOrigin, 'https://encoder.invalid:8443/', '', false],
+            ['other scheme', $encoderOrigin, 'http://encoder.invalid/', '', false],
+            ['no origin', '', $encoderOrigin . '/', '', false],
+            ['opaque origin', 'null', $encoderOrigin . '/', '', false],
+            ['unlisted local site', $encoderOrigin, $encoderOrigin . '/', $siteB, false],
+        ] as [$case, $origin, $requested, $allowed, $submit]) {
+            Configuration::$allowedStreamersURL = $allowed;
+            setSessionSite($siteA, $requested);
+            $_SERVER['HTTP_ORIGIN'] = $origin;
+            $_GET = [];
+            $_POST = $_REQUEST += ['user' => 'bob', 'pass' => 'encoded-b', 'playlists_id' => 15];
+            $html = renderIndex();
+            $themeSite = $submit ? $requested : Streamer::getFirstAllowedURL();
+            expectSessionSite(renderedThemes($html) === ($themeSite === '' ? [] : [$themeSite . 'view/theme.css.php'])
+                && (strpos($html, 'id="signInTheme"') !== false) === $submit,
+                "$case POST loads one theme from the automatic sign-in destination or the configured fallback");
+            $scriptSite = Streamer::getFirstAllowedURL();
+            expectSessionSite($scriptSite === '' ? strpos($html, 'view/js/script.js') === false
+                : strpos($html, 'src="' . $scriptSite . 'view/js/script.js"') !== false,
+                "$case POST keeps shared JavaScript independent of the theme");
+            expectSessionSite(substr_count($html, "$('#loginForm').submit()") === (int) $submit
+                && (strpos($html, 'id="loginForm" hidden') !== false) === $submit
+                && (strpos($html, "$('#mainButton').focus()") !== false) === !$submit,
+                "$case POST uses the expected confirmation policy without flashing the sign-in form");
+            expectSessionSite(strpos($html, 'id="pleaseWaitDialog" class="modal encoder-sign-in' . ($submit ? ' in' : '') . '"') !== false
+                && strpos($html, 'id="signInStatus" role="status">Signing in...</p>') !== false
+                && strpos($html, $global['webSiteRootURL'] . 'view/css/signIn.css?') !== false
+                && strpos($html, 'aria-labelledby="signInStatus"') !== false,
+                "$case POST shows the waiting screen immediately only when signing in automatically");
+            $dialog = substr($html, strpos($html, 'id="pleaseWaitDialog"'), strpos($html, '</p>') - strpos($html, 'id="pleaseWaitDialog"'));
+            expectSessionSite(stripos($dialog, 'AVideo') === false && strpos($dialog, 'view/img/favicon.png') === false
+                && ($submit ? strpos($dialog, 'src="' . $requested . 'videos/userPhoto/logo.png"') !== false
+                    && strpos($dialog, 'referrerpolicy="no-referrer"') !== false : strpos($dialog, '<img') === false),
+                "$case POST keeps sign-in white-label and never uses another site's logo");
+            expectSessionSite(!isset($_SESSION['login']) && strpos($html, 'var encodedPass = true;') !== false
+                && strpos($html, "url.searchParams.append('playlists_id', 15)") !== false,
+                "$case POST keeps the playlist and encoded login separate from the previous session");
+        }
+        Configuration::$allowedStreamersURL = '';
+        setSessionSite(null, $encoderOrigin . '/');
+        $_SERVER['HTTP_ORIGIN'] = $encoderOrigin;
+        $_GET = ['pass' => 'encoded-b'];
+        $_POST = $_REQUEST += ['user' => 'bob'];
+        $_REQUEST += $_GET;
+        expectSessionSite(strpos(renderIndex(), "$('#mainButton').focus()") !== false, 'A password from the query cannot complete the button POST');
+        $_POST['pass'] = 'other-value';
+        expectSessionSite(strpos(renderIndex(), "$('#mainButton').focus()") !== false, 'The form must use the exact credentials from the POST');
+        $_POST = $_REQUEST;
+        $_GET = ['justLogin' => 1];
+        $html = renderIndex();
+        expectSessionSite(strpos($html, 'id="loginForm" hidden') === false && strpos($html, "$('#loginForm').submit()") === false,
+            'A return without a usable session allows a manual retry without looping');
+        $_POST = $_GET = [];
+        unset($_SERVER['REQUEST_METHOD'], $_SERVER['HTTP_ORIGIN']);
+        $global['webSiteRootURL'] = $encoderOrigin . '/';
         Configuration::$allowedStreamersURL = $siteA;
         setSessionSite(null, $siteB);
         $_REQUEST += ['user' => 'bob', 'pass' => 'encoded-b'];
@@ -297,8 +379,13 @@ namespace {
         expectSessionSite(strpos(renderIndex(), "$('#mainButton').focus()") === false, 'Credentials alone are not a complete sign-in link');
         setSessionSite($siteA, $siteB);
         $_GET = $_REQUEST += ['user' => 'bob', 'pass' => 'encoded-b', 'justLogin' => '1'];
-        expectSessionSite(strpos(renderIndex(), 'id="fileupload"') !== false && Login::getStreamerId() === 1,
+        $uploadPage = renderIndex();
+        expectSessionSite(strpos($uploadPage, 'id="fileupload"') !== false && Login::getStreamerId() === 1,
             'The return after login does not log off or submit again');
+        expectSessionSite(strpos($uploadPage, 'id="pleaseWaitDialog"') === false && strpos($uploadPage, 'view/css/signIn.css') === false,
+            'The upload page retains its regular progress dialog');
+        expectSessionSite(renderedThemes($uploadPage) === [$siteA . 'view/theme.css.php'],
+            'The upload page still gets the theme from the authenticated site');
         $_GET = [];
 
         // No session at all.

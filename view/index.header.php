@@ -54,7 +54,13 @@
 
     <?php if ($streamerURL !== '') { ?>
     <link href="<?php echo $safeStreamerURL; ?>view/css/main.css" rel="stylesheet" type="text/css" crossorigin="anonymous" />
+    <?php } ?>
+    <?php if (!empty($safeSignInBrandURL)) { ?>
+    <link id="signInTheme" href="<?php echo $safeSignInBrandURL; ?>view/theme.css.php" rel="stylesheet" type="text/css" referrerpolicy="no-referrer" />
+    <?php } elseif ($streamerURL !== '') { ?>
     <link href="<?php echo $safeStreamerURL; ?>view/theme.css.php" rel="stylesheet" type="text/css" />
+    <?php } ?>
+    <?php if ($streamerURL !== '') { ?>
     <link href="<?php echo $safeStreamerURL; ?>node_modules/animate.css/animate.min.css" rel="stylesheet" type="text/css" />
 
 

@@ -10,7 +10,7 @@
                     <div class="alert alert-warning">
                         <form method="post" class="form-compact well form-horizontal">
                             <fieldset>
-                                <legend><?php echo __('Update AVideo System'); ?></legend>
+                                <legend><?php echo __('Update'); ?></legend>
                                 <label for="updateFile" class="sr-only"><?php echo __('Select the update'); ?></label>
                                 <select class="selectpicker" data-width="fit" name="updateFile" id="updateFile" required autofocus>
                                     <?php

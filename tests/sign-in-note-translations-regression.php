@@ -27,6 +27,9 @@ foreach (glob($noteRoot . 'locale/*.php') as $file) {
     $t = [];
     require $file;
     $checked++;
+    if (empty($t['Signing in...']) || __('Signing in...') !== $t['Signing in...']) {
+        $problems[] = "{$locale}: missing or unreadable sign-in status";
+    }
     if (empty($t[$note])) {
         $problems[] = "{$locale}: missing";
         continue;

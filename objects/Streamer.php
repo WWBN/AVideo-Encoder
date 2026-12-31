@@ -386,9 +386,7 @@ if (!class_exists('Streamer')) {
         }
 
         /**
-         * Whether a sign-in link may log in without a click: only to a site this Encoder names,
-         * the forced site or an entry of a non-empty "Allowed Streamers" list. An empty list
-         * accepts every site, so there the person confirms the site first.
+         * A sign-in link alone requires a forced site or an explicit "Allowed Streamers" entry.
          */
         static function isSignInLinkTrusted($siteURL)
         {
@@ -403,6 +401,38 @@ if (!class_exists('Streamer')) {
             // Automatic submission requires an explicit entry. The normal login check also
             // permits local development sites that the operator did not list.
             return static::isURLAllowed($siteURL, true);
+        }
+
+        /**
+         * An open Encoder may also recognize its own site's upload button. The browser's
+         * Origin must match both applications, including the scheme and effective port.
+         */
+        static function isSameOriginSignInPost($siteURL)
+        {
+            global $global;
+            if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || empty($_SERVER['HTTP_ORIGIN'])) {
+                return false;
+            }
+            foreach (['webSiteRootURL', 'user', 'pass'] as $field) {
+                if (!is_string($_POST[$field] ?? null) || $_POST[$field] === '' || $_POST[$field] !== ($_REQUEST[$field] ?? null)) {
+                    return false;
+                }
+            }
+            $origin = strtolower($_SERVER['HTTP_ORIGIN']);
+            foreach ([$global['webSiteRootURL'], $siteURL] as $url) {
+                $parts = parse_url($url);
+                $scheme = strtolower($parts['scheme'] ?? '');
+                if (!in_array($scheme, ['http', 'https'], true) || empty($parts['host'])
+                    || isset($parts['user']) || isset($parts['query']) || isset($parts['fragment'])) {
+                    return false;
+                }
+                $defaultPort = $scheme === 'https' ? 443 : 80;
+                $port = isset($parts['port']) && $parts['port'] !== $defaultPort ? ':' . $parts['port'] : '';
+                if ($origin !== $scheme . '://' . strtolower($parts['host']) . $port) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         /**

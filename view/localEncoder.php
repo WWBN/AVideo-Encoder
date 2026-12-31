@@ -17,7 +17,7 @@ header('Referrer-Policy: no-referrer');
 $launcherConfig = array('site' => $site,
     'login' => array('url' => $global['webSiteRootURL'] . 'view/localEncoderLogin.json.php', 'field' => 'csrfToken', 'token' => getEncoderAdminCSRFToken()),
     'text' => array(
-        'invalid' => __('This video link is not valid. Open this page again from your AVideo site.'),
+        'invalid' => __('This video link is not valid. Open this page again from your site.'),
         'ready' => __('Local Encoder is running on this computer. You can open it now.'),
         'open' => __('Open Local Encoder'),
         'opening' => __('Opening Local Encoder... Accept the browser prompt. The application may open in another tab.'),

@@ -17,8 +17,12 @@ var getLocation = function (href) {
 };
 
 $(function () {
-    modal = modal || (function () {
-        var pleaseWaitDiv = $("#pleaseWaitDialog");
+    var pleaseWaitDiv = $("#pleaseWaitDialog");
+    // Prefer the page's sign-in dialog even when the Streamer supplies a generic one.
+    if (modal && !pleaseWaitDiv.length) {
+        return;
+    }
+    modal = (function () {
         if (pleaseWaitDiv.length === 0) {
             pleaseWaitDiv = $('<div id="pleaseWaitDialog" class="modal fade"  data-backdrop="static" data-keyboard="false"><div class="modal-dialog"><div class="modal-content"><div class="modal-body"><h2>Processing...</h2><div class="progress"><div class="progress-bar progress-bar-striped active" role="progressbar" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100" style="width: 100%"></div></div></div></div></div></div>').appendTo('body');
         }

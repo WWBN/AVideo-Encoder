@@ -1,0 +1,65 @@
+/* Use the active Bootstrap theme for the login dialog and progress bar. */
+.modal.encoder-sign-in {
+    background: rgba(0, 0, 0, .12);
+    backdrop-filter: blur(4px);
+    overflow-y: auto;
+}
+
+/* Show the automatic sign-in state on first paint, before Bootstrap starts. */
+.modal.encoder-sign-in.in {
+    display: block;
+}
+
+.encoder-sign-in .modal-dialog {
+    display: grid;
+    align-items: center;
+    width: min(100%, 356px);
+    min-height: 100%;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.encoder-sign-in .modal-content {
+    padding: 28px 32px;
+    border: 0;
+    border-radius: var(--enc-radius);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, .1);
+    text-align: center;
+}
+
+.encoder-sign-in #signInLogo {
+    max-width: min(100%, 192px);
+    max-height: 60px;
+    margin-bottom: 16px;
+    /* Let the theme's text color outline fine details on transparent logos. */
+    filter: drop-shadow(0 0 1px currentColor);
+}
+
+.encoder-sign-in #signInStatus {
+    margin: 0 0 16px;
+    font-size: 16px;
+    font-weight: 500;
+}
+
+.encoder-sign-in .progress {
+    height: 4px;
+    margin: 0;
+    box-shadow: none;
+}
+
+.encoder-sign-in .progress-bar {
+    width: 40%;
+    border-radius: inherit;
+    animation: sign-in-progress 1.5s ease-in-out infinite alternate;
+}
+
+@keyframes sign-in-progress {
+    to { transform: translateX(150%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .encoder-sign-in .progress-bar {
+        animation: none;
+        width: 100%;
+    }
+}

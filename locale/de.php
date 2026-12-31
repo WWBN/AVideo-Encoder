@@ -80,6 +80,7 @@ $t['Share'] = 'Teilen';
 $t['Share videos from YouTube and a few'] = 'Teilen Sie Videos von YouTube und ein paar ';
 $t['Sharing Queue'] = 'Warteschlange teilen';
 $t['Sign in'] = 'Anmeldung';
+$t['Signing in...'] = 'Anmeldung läuft...';
 $t['Sorry!'] = 'Entschuldigung!';
 $t['Start'] = 'Start';
 $t['Start upload'] = 'Hochladen';

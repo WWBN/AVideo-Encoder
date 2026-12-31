@@ -80,6 +80,7 @@ $t['Share'] = 'Поделиться';
 $t['Share videos from YouTube and a few'] = 'Поделитесь видео с YouTube и несколькими ';
 $t['Sharing Queue'] = 'Очередь оймена';
 $t['Sign in'] = 'Войти';
+$t['Signing in...'] = 'Выполняется вход...';
 $t['Sorry!'] = 'Простите!';
 $t['Start'] = 'Начало';
 $t['Start upload'] = 'Начало';

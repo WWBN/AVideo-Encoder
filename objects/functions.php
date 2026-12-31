@@ -2217,7 +2217,7 @@ function addVideo($link, $streamers_id, $title = "") {
         if (!empty($msg)) {
             $obj->text = $msg;
         } else {
-            $obj->text = sprintf("We could not get the title of your video (%s) go to %s to fix it", $link, "<a href='https://github.com/WWBN/AVideo/wiki/youtube-dl-failed-to-extract-signature' class='btn btn-xm btn-default'>Update your Youtube-DL</a>");
+            $obj->text = sprintf("We could not get the title of your video (%s). Check the link and try again, or contact the site administrator.", $link);
         }
 
         _error_log("youtubeDl::addVideo We could not get the title ($title) of your video ($link)");

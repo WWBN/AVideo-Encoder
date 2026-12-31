@@ -46,7 +46,16 @@ $safeLang = htmlspecialchars(strtolower((string) @$_SESSION['lang']), ENT_QUOTES
 // The request may prefill the sign-in site, but index.header.php replaces $streamerURL and never uses
 // the request's address for scripts.
 $signInURL = $streamerURL;
+$showSignIn = !Login::canUpload();
+$autoSignIn = $isSignInLink && !empty($signInURL) && (Streamer::isSignInLinkTrusted($signInURL)
+    || (trim((string) $config->getAllowedStreamersURL()) === '' && Streamer::isSameOriginSignInPost($signInURL)));
 $safeSignInURL = htmlspecialchars((string) $signInURL, ENT_QUOTES, 'UTF-8');
+// The theme and custom logo follow the automatic sign-in destination. Shared scripts keep their configured source.
+$safeSignInBrandURL = '';
+if ($showSignIn && $autoSignIn && filter_var($signInURL, FILTER_VALIDATE_URL)
+    && Login::getSiteIdentity($signInURL) !== '' && parse_url($signInURL, PHP_URL_USER) === null) {
+    $safeSignInBrandURL = rtrim($safeSignInURL, '/') . '/';
+}
 $safeRequestUser = htmlspecialchars((string) @$_REQUEST['user'], ENT_QUOTES, 'UTF-8');
 $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UTF-8');
 ?>
@@ -56,10 +65,30 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
 <head>
     <?php
     include __DIR__ . '/index.header.php';
-    ?>
+    if ($showSignIn) { ?>
+        <link rel="stylesheet" href="<?php echo $global['webSiteRootURL']; ?>view/css/signIn.css?<?php echo filemtime(__DIR__ . '/css/signIn.css'); ?>" />
+    <?php } ?>
 </head>
 
 <body>
+    <?php if ($showSignIn) { ?>
+        <div id="pleaseWaitDialog" class="modal encoder-sign-in<?php echo $autoSignIn ? ' in' : ''; ?>"
+             data-backdrop="false" data-keyboard="false" tabindex="-1" role="dialog" aria-modal="true"
+             aria-labelledby="signInStatus">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <?php
+                    // Only the selected Streamer's custom logo. Its /logo.png route can fall back to product branding.
+                    if ($safeSignInBrandURL !== '') { ?>
+                        <img id="signInLogo" hidden alt="" referrerpolicy="no-referrer"
+                             src="<?php echo $safeSignInBrandURL; ?>videos/userPhoto/logo.png" />
+                    <?php } ?>
+                    <p id="signInStatus" role="status"><?php echo __('Signing in...'); ?></p>
+                    <div class="progress" aria-hidden="true"><div class="progress-bar"></div></div>
+                </div>
+            </div>
+        </div>
+    <?php } ?>
     <?php
     if (empty($_GET['noNavbar'])) {
     ?>
@@ -129,12 +158,12 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
     ?>
     <div class="container-fluid main-container">
         <?php
-        if (!Login::canUpload()) {
+        if ($showSignIn) {
         ?>
             <div class="row">
                 <div class="col-xs-1 col-md-2"></div>
                 <div class="col-xs-10 col-md-8 ">
-                    <form class="form-compact well form-horizontal" id="loginForm">
+                    <form class="form-compact well form-horizontal" id="loginForm"<?php echo $autoSignIn ? ' hidden' : ''; ?>>
                         <fieldset>
                             <legend><span class="icon-badge"><i class="fas fa-sign-in" aria-hidden="true"></i></span> <?php echo __('Please sign in'); ?></legend>
                             <div class="form-group">
@@ -184,8 +213,25 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                                     echo (!empty($safeSignInURL) && !empty($_REQUEST['user']) && !empty($_REQUEST['pass'])) ? 'true' : 'false';
                                     ?>;
                 $(document).ready(function() {
+                    var logo = document.getElementById('signInLogo');
+                    if (logo) {
+                        // A cached image may have finished loading before the handler was attached.
+                        logo.hidden = !logo.naturalWidth;
+                        logo.onload = function() { logo.hidden = false; };
+                    }
+                    var signInTheme = document.getElementById('signInTheme');
+                    if (signInTheme) {
+                        // A retry can switch sites. Never load CSS from an address typed into the form.
+                        $('#siteURL').on('input change', function() {
+                            signInTheme.disabled = this.value.replace(/\/+$/, '') !== this.defaultValue.replace(/\/+$/, '');
+                        });
+                    }
+
                     function showLoginError(message) {
                         modal.hidePleaseWait();
+                        // A manual retry can target a different Streamer.
+                        $('#signInLogo').remove();
+                        $('#loginForm').prop('hidden', false);
                         <?php if ($streamerURL !== '') { ?>
                         // The scripts can come from another site than the one signing in, and that site may be down.
                         if (typeof swal === 'function') {
@@ -207,15 +253,16 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                                 "siteURL": $('#siteURL').val(),
                                 "encodedPass": encodedPass
                             },
-                            xhrFields: {
-                                //withCredentials: true
-                            },
                             type: 'post',
+                            dataType: 'json',
+                            timeout: 30000,
+                            error: function() {
+                                showLoginError("<?php echo __('We could not find your streamer site!'); ?>");
+                            },
                             success: function(response) {
-                                if (response.error) {
+                                if (response && response.error) {
                                     showLoginError(response.error);
-                                } else
-                                if (!response.streamer) {
+                                } else if (!response || !response.streamer) {
                                     showLoginError("<?php echo __('We could not find your streamer site!'); ?>");
                                 } else if (!response.isLogged) {
                                     showLoginError("<?php echo __('Your user or password is wrong!'); ?>");
@@ -240,11 +287,8 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                     });
 
                     <?php
-                    // If the link has all parameters, submit the form. A link can come from any page, so sign in
-                    // without a click only to a site the Encoder names (forced site or "Allowed Streamers").
-                    // With an open list the form stays filled in and the person confirms the site.
                     if ($isSignInLink && !empty($safeSignInURL)) {
-                        if (Streamer::isSignInLinkTrusted($signInURL)) {
+                        if ($autoSignIn) {
                             echo '$(\'#loginForm\').submit()';
                         } else {
                             echo '$(\'<div class="alert alert-info" role="status"></div>\').text(' . json_encode(__('Check the Streamer Site, then click Sign in.'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ').prependTo(\'#loginForm\');';

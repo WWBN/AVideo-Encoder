@@ -80,6 +80,7 @@ $t['Share'] = 'Sdílet';
 $t['Share videos from YouTube and a few'] = 'Sdílet videa z YouTube a několik ';
 $t['Sharing Queue'] = 'Fronta sdílení';
 $t['Sign in'] = 'Přihlásit se';
+$t['Signing in...'] = 'Přihlašování...';
 $t['Sorry!'] = 'Omlouváme se';
 $t['Start'] = 'Start';
 $t['Start upload'] = 'Zahájit nahrávání';

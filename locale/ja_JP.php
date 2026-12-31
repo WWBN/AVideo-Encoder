@@ -80,6 +80,7 @@ $t['Share'] = '共有';
 $t['Share videos from YouTube and a few'] = 'YouTubeと一部のビデオを共有';
 $t['Sharing Queue'] = '共有キュー';
 $t['Sign in'] = 'サインイン';
+$t['Signing in...'] = 'サインイン中...';
 $t['Sorry!'] = '申し訳ありません！';
 $t['Start'] = '開始';
 $t['Start upload'] = 'アップロードを開始';
