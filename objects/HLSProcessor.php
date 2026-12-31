@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/VideoFramerate.php';
+
 class HLSProcessor
 {
 
@@ -55,7 +57,8 @@ class HLSProcessor
         $encoderConfig = Format::loadEncoderConfiguration($streamersId);
         $resolutions = $encoderConfig['resolutions'];
         $bandwidth = $encoderConfig['bandwidth'];
-        $videoFramerate = $encoderConfig['videoFramerate'];
+        // Every rendition keeps the frame rate of the source
+        $framerate = VideoFramerate::get($pathFileName);
         $parts = pathinfo($destinationFile);
         $destinationFile = "{$parts["dirname"]}/{$parts["filename"]}/";
 
@@ -145,8 +148,7 @@ class HLSProcessor
             if ($resolution >= $value) {
                 _error_log("HLSProcessor: createHLSWithAudioTracks Resolution found: {$value}");
                 $encodingSettings = Format::ENCODING_SETTINGS[$value];
-                $rate = $encodingSettings['maxrate']; // Use the maxrate from ENCODING_SETTINGS
-                $framerate = isset($videoFramerate[$key]) && $videoFramerate[$key] > 0 ? $videoFramerate[$key] : 30;
+                $rate = VideoFramerate::scaleBitrate($encodingSettings['maxrate'], $framerate); // Use the maxrate from ENCODING_SETTINGS
                 $dir = $destinationFile . "res{$value}/";
                 mkdir($dir);
                 $outputFile = "{$dir}index.m3u8";
@@ -173,8 +175,7 @@ class HLSProcessor
             _error_log("HLSProcessor: createHLSWithAudioTracks Using fallback resolution: {$fallbackResolution}p (user allowed resolutions: " . json_encode($resolutions) . ")");
 
             $encodingSettings = Format::ENCODING_SETTINGS[$fallbackResolution];
-            $rate = $encodingSettings['maxrate']; // Use the maxrate from ENCODING_SETTINGS
-            $framerate = isset($videoFramerate[0]) && $videoFramerate[0] > 0 ? $videoFramerate[0] : 30;
+            $rate = VideoFramerate::scaleBitrate($encodingSettings['maxrate'], $framerate); // Use the maxrate from ENCODING_SETTINGS
             $dir = $destinationFile . "res{$fallbackResolution}/";
             mkdir($dir);
             $outputFile = "{$dir}index.m3u8";
