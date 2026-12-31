@@ -26,6 +26,41 @@ $(function () {
     var retrySuccess = <?php echo json_encode(__('%d job(s) requeued', true), JSON_HEX_TAG); ?>;
     var retryFailed = <?php echo json_encode(__('Could not retry failed jobs. Refresh the page and try again.', true), JSON_HEX_TAG); ?>;
     var retrying = false;
+    var monitorFilter = 'all';
+    var monitorReason = 'all';
+
+    function applyMonitorFilter() {
+        var jobs = document.querySelector('#monitor .monitor-jobs');
+        if (!jobs) { return; }
+        var rows = jobs.querySelectorAll('[data-monitor-group]');
+        var visible = 0;
+        rows.forEach(function (row) {
+            var matches = monitorFilter === 'all' || row.dataset.monitorGroup === monitorFilter;
+            if (matches && monitorFilter === 'failed' && monitorReason !== 'all') {
+                matches = row.dataset.monitorReason === monitorReason;
+            }
+            row.classList.toggle('monitor-row-hidden', !matches);
+            if (matches) { visible++; }
+        });
+        jobs.querySelectorAll('[data-monitor-filter]').forEach(function (chip) {
+            chip.setAttribute('aria-pressed', String(chip.dataset.monitorFilter === monitorFilter));
+        });
+        var reasonBox = jobs.querySelector('.monitor-reason-filter');
+        if (reasonBox) { reasonBox.hidden = monitorFilter !== 'failed'; }
+        var select = jobs.querySelector('[data-monitor-reason-filter]');
+        if (select) { select.value = monitorReason; }
+        var empty = jobs.querySelector('.monitor-filter-empty');
+        if (empty) { empty.hidden = rows.length === 0 || visible > 0; }
+    }
+    $(document).on('click', '#monitor [data-monitor-filter]', function () {
+        monitorFilter = this.dataset.monitorFilter;
+        monitorReason = 'all';
+        applyMonitorFilter();
+    });
+    $(document).on('change', '#monitor [data-monitor-reason-filter]', function () {
+        monitorReason = this.value;
+        applyMonitorFilter();
+    });
 
     function isOpen() {
         return $('#monitor').hasClass('active');
@@ -87,7 +122,15 @@ $(function () {
             $('.monitor-details:not([hidden]) .monitor-details-text').each(function () {
                 if (this.scrollTop) { logScroll.set(this.id, this.scrollTop); }
             });
+            var chipFocus = focused.matches('[data-monitor-filter]') ? focused.dataset.monitorFilter : '';
+            var reasonFocus = focused.matches('[data-monitor-reason-filter]');
             $('#encoderMonitorDashboard').replaceWith(html);
+            applyMonitorFilter();
+            if (isOpen() && (chipFocus || reasonFocus)) {
+                var target = reasonFocus ? document.querySelector('#monitor [data-monitor-reason-filter]')
+                    : $('#monitor [data-monitor-filter]').filter(function () { return this.dataset.monitorFilter === chipFocus; })[0];
+                if (target) { target.focus({preventScroll: true}); }
+            }
             restoreDetails(focusId);
             logScroll.forEach(function (top, id) {
                 var log = document.getElementById(id);
