@@ -26,6 +26,40 @@ $(function () {
     var retrySuccess = <?php echo json_encode(__('%d job(s) requeued', true), JSON_HEX_TAG); ?>;
     var retryFailed = <?php echo json_encode(__('Could not retry failed jobs. Refresh the page and try again.', true), JSON_HEX_TAG); ?>;
     var retrying = false;
+    var monitorFilter = 'all';
+    var monitorReason = 'all';
+
+    function applyMonitorFilter() {
+        var jobs = document.querySelector('#monitor .monitor-jobs');
+        if (!jobs) { return; }
+        var visible = 0;
+        jobs.querySelectorAll('[data-monitor-group]').forEach(function (row) {
+            var matches = monitorFilter === 'all' || row.dataset.monitorGroup === monitorFilter;
+            if (monitorFilter === 'failed' && monitorReason !== 'all') {
+                matches = matches && row.dataset.monitorReason === monitorReason;
+            }
+            row.classList.toggle('monitor-row-hidden', !matches);
+            if (matches) { visible++; }
+        });
+        jobs.querySelectorAll('[data-monitor-filter]').forEach(function (chip) {
+            chip.setAttribute('aria-pressed', String(chip.dataset.monitorFilter === monitorFilter));
+        });
+        jobs.querySelector('.monitor-reason-filter').hidden = monitorFilter !== 'failed';
+        jobs.querySelector('[data-monitor-reason-filter]').value = monitorReason;
+        var empty = jobs.querySelector('.monitor-empty');
+        if (empty) { empty.hidden = monitorFilter !== 'all'; }
+        jobs.querySelector('.monitor-filter-empty').hidden = visible > 0 || (empty && monitorFilter === 'all');
+    }
+
+    $(document).on('click', '#monitor .monitor-jobs [data-monitor-filter]', function () {
+        monitorFilter = this.dataset.monitorFilter;
+        monitorReason = 'all';
+        applyMonitorFilter();
+    });
+    $(document).on('change', '#monitor .monitor-jobs [data-monitor-reason-filter]', function () {
+        monitorReason = this.value;
+        applyMonitorFilter();
+    });
 
     function isOpen() {
         return $('#monitor').hasClass('active');
@@ -41,7 +75,22 @@ $(function () {
         $('#monitorRetryAll').prop('disabled', true);
         $('#encoderMonitorRefresh').prop('disabled', true).find('i').addClass('fa-spin');
         return $.ajax({url: url, dataType: 'html', cache: false, timeout: 30000}).done(function (html) {
+            var focused = document.activeElement;
+            var focusedFilter = $(focused).closest('#monitor .monitor-jobs [data-monitor-filter]').attr('data-monitor-filter');
+            var reasonFocused = $(focused).is('#monitor .monitor-jobs [data-monitor-reason-filter]');
             $('#encoderMonitorDashboard').replaceWith(html);
+            applyMonitorFilter();
+            var filterTarget;
+            if (isOpen() && focusedFilter) {
+                filterTarget = $('#monitor .monitor-jobs [data-monitor-filter]').filter(function () {
+                    return this.dataset.monitorFilter === focusedFilter;
+                })[0];
+            } else if (isOpen() && reasonFocused) {
+                filterTarget = document.querySelector('#monitor .monitor-jobs [data-monitor-reason-filter]');
+            }
+            if (filterTarget) {
+                filterTarget.focus({preventScroll: true});
+            }
             updateDot();
         }).fail(function () {
             if (manual) { window.avideoToastError?.(failedText); }

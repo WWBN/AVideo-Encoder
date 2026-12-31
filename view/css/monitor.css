@@ -214,6 +214,43 @@
     white-space: nowrap;
 }
 
+.monitor-jobs .monitor-chips {
+    margin: 0 0 16px;
+}
+
+.monitor-jobs .monitor-chip {
+    max-width: 100%;
+    padding: 5px 10px;
+    border-radius: 16px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.monitor-jobs .monitor-chip[aria-pressed="true"] {
+    border-color: currentColor;
+    background: color-mix(in srgb, currentColor 12%, transparent);
+    box-shadow: inset 0 0 0 1px currentColor;
+    font-weight: 700;
+}
+
+.monitor-jobs .monitor-reason-filter {
+    max-width: 100%;
+    margin-bottom: 16px;
+    align-self: flex-start;
+}
+
+.monitor-jobs .monitor-reason-filter select {
+    margin-top: 4px;
+    max-width: 100%;
+}
+
+.monitor-jobs .monitor-row-hidden,
+.monitor-jobs [hidden] {
+    display: none;
+}
+
+.monitor-jobs .monitor-chip:focus-visible,
+.monitor-jobs .monitor-reason-filter select:focus-visible,
 .monitor-jobs .monitor-retry-all:focus-visible,
 #monitorJobsHeading:focus-visible {
     outline: 3px solid currentColor;
@@ -370,6 +407,10 @@
 }
 
 @media (max-width: 767px) {
+    .monitor-jobs .monitor-chip,
+    .monitor-jobs .monitor-reason-filter select {
+        min-height: 36px;
+    }
     .monitor-jobs .monitor-retry-all {
         flex: 0 0 100%;
         width: 100%;
