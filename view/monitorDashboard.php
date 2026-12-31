@@ -296,6 +296,33 @@ $settings = [
     <?php
     // The dashboard counts all watched errors before limiting the table to 30 jobs.
     $failedCount = intval($stats['errors'] ?? 0);
+    $filterLabels = [
+        'all' => $tr('All'),
+        'waiting' => $tr('Waiting'),
+        'processing' => $tr('Processing'),
+        'failed' => $tr('Failed'),
+        'stalled' => $tr('Stalled'),
+    ];
+    $reasonFilters = [
+        EncoderMonitor::REASON_DOWNLOAD => 'download',
+        EncoderMonitor::REASON_CONVERSION => 'conversion',
+        EncoderMonitor::REASON_TRANSFER => 'transfer',
+    ];
+    $filterCounts = array_fill_keys(array_keys($filterLabels), 0);
+    $jobGroups = [];
+    foreach ($monitor['jobs'] ?? [] as $index => $job) {
+        $group = $job['group'];
+        if ($group === EncoderMonitor::GROUP_ERROR) {
+            $group = 'failed';
+        } elseif ($group === EncoderMonitor::GROUP_PROCESSING && !empty($job['dead_since'])) {
+            $group = 'stalled';
+        }
+        $jobGroups[$index] = $group;
+        $filterCounts['all']++;
+        if (isset($filterCounts[$group])) {
+            $filterCounts[$group]++;
+        }
+    }
     ?>
     <section class="panel panel-default version-card monitor-jobs">
         <div class="version-card-heading">
@@ -307,6 +334,26 @@ $settings = [
                 </button>
             <?php } ?>
         </div>
+        <?php if ($monitor['jobsTotal'] > $filterCounts['all']) { ?>
+            <p class="text-muted small"><?php echo $esc(sprintf($tr('Filters apply to the %d most relevant of %d jobs. The Queue Log tab lists all of them.'), $filterCounts['all'], $monitor['jobsTotal'])); ?></p>
+        <?php } ?>
+        <div class="monitor-chips" role="group" aria-label="<?php echo $esc($tr('Filter jobs by status')); ?>">
+            <?php foreach ($filterLabels as $filter => $label) { ?>
+                <button type="button" class="btn btn-default btn-xs monitor-chip" data-monitor-filter="<?php echo $esc($filter); ?>" aria-pressed="<?php echo $filter === 'all' ? 'true' : 'false'; ?>">
+                    <?php echo $esc($label); ?> <span class="badge"><?php echo $esc($filterCounts[$filter]); ?></span>
+                </button>
+            <?php } ?>
+        </div>
+        <label class="monitor-reason-filter" hidden>
+            <?php echo $esc($tr('Failure reason')); ?>
+            <select class="form-control input-sm" data-monitor-reason-filter>
+                <option value="all"><?php echo $esc($tr('All reasons')); ?></option>
+                <?php foreach ($reasonFilters as $reason => $value) { ?>
+                    <option value="<?php echo $esc($value); ?>"><?php echo $esc($reasonLabels[$reason]); ?></option>
+                <?php } ?>
+            </select>
+        </label>
+        <p class="monitor-filter-empty text-muted" role="status" hidden><?php echo $esc($monitor['jobsTotal'] > $filterCounts['all'] ? $tr('No matching jobs in this list.') : $tr('No jobs in this status')); ?></p>
         <?php if (empty($monitor['jobs'])) { ?>
             <div class="monitor-empty text-muted">
                 <i class="fas fa-check-circle" aria-hidden="true"></i>
@@ -325,12 +372,13 @@ $settings = [
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($monitor['jobs'] as $job) {
+                        <?php foreach ($monitor['jobs'] as $index => $job) {
                             $tone = isset($groupTones[$job['group']]) ? $groupTones[$job['group']] : 'muted';
                             $isError = $job['group'] === EncoderMonitor::GROUP_ERROR;
+                            $reason = $isError ? EncoderMonitor::getErrorReason($job['status_obs']) : null;
                             $result = (string) $job['last_result'];
                             ?>
-                            <tr>
+                            <tr data-monitor-group="<?php echo $esc($jobGroups[$index]); ?>"<?php if (isset($reasonFilters[$reason])) { ?> data-monitor-reason="<?php echo $esc($reasonFilters[$reason]); ?>"<?php } ?>>
                                 <td>
                                     <span class="monitor-title"><?php echo $esc($job['title'] !== null && $job['title'] !== '' ? $job['title'] : $tr('Untitled')); ?></span>
                                     <small class="text-muted">#<?php echo intval($job['id']); ?> &middot; <?php echo $esc($streamerHost($job['streamers_id'])); ?></small>
@@ -338,7 +386,7 @@ $settings = [
                                 <td>
                                     <span class="version-pill text-<?php echo $esc($tone); ?>"><?php echo $esc($tr(ucfirst((string) $job['status']))); ?></span>
                                     <?php if ($isError) { ?>
-                                        <small class="text-muted monitor-reason" title="<?php echo $esc($job['status_obs']); ?>"><?php echo $esc($reasonLabels[EncoderMonitor::getErrorReason($job['status_obs'])]); ?></small>
+                                        <small class="text-muted monitor-reason" title="<?php echo $esc($job['status_obs']); ?>"><?php echo $esc($reasonLabels[$reason]); ?></small>
                                         <?php if (Encoder::isAutoRetryPending($job['status_obs'], $job['retry_count'])) { ?>
                                             <small class="text-info monitor-retry"><i class="fas fa-redo-alt" aria-hidden="true"></i> <?php echo $esc(sprintf($tr('Retrying automatically (%d/%d)'), $job['retry_count'], Encoder::MAX_AUTO_RETRIES)); ?></small>
                                         <?php } ?>
@@ -369,9 +417,6 @@ $settings = [
                     </tbody>
                 </table>
             </div>
-            <?php if ($monitor['jobsTotal'] > count($monitor['jobs'])) { ?>
-                <p class="text-muted small"><?php echo $esc(sprintf($tr('Showing the %d most relevant of %d jobs. The Queue Log tab lists all of them.'), count($monitor['jobs']), $monitor['jobsTotal'])); ?></p>
-            <?php } ?>
         <?php } ?>
     </section>
 
