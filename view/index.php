@@ -858,6 +858,85 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                     container.toggle(hasData);
                 }
 
+                var renditionLabels = <?php echo json_encode([
+                    'low' => __('Low'),
+                    'sd' => __('SD'),
+                    'hd' => __('HD'),
+                    'hls' => 'HLS',
+                    'webm' => 'WebM',
+                    'waiting' => __('Waiting'),
+                    'converting' => __('Converting'),
+                    'ready' => __('Ready'),
+                    'failed' => __('Failed'),
+                    'renditions' => __('Renditions')
+                ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+                var renditionFormatById = {};
+                var renditionIcons = {
+                    waiting: 'fas fa-hourglass-half',
+                    converting: 'fas fa-circle-notch fa-spin',
+                    ready: 'fas fa-check',
+                    failed: 'fas fa-exclamation-triangle'
+                };
+                var renditionDefs = [
+                    {key: 'low', re: /\blow\b/i},
+                    {key: 'sd', re: /\bsd\b/i},
+                    {key: 'hd', re: /\bhd\b/i},
+                    {key: 'hls', re: /\bhls\b/i},
+                    {key: 'webm', re: /web\s?m/i}
+                ];
+
+                // State comes from the job status and its current step text, not from a separate flag.
+                // Without a recognisable step, the whole job shares one coarse state.
+                function renditionChipStates(text, status, step) {
+                    var chips = renditionDefs.filter(function(d) {
+                        return d.re.test(text);
+                    });
+                    if (!chips.length) {
+                        chips = [{key: 'other', re: null}];
+                    }
+                    var current = -1;
+                    for (var i = 0; i < chips.length; i++) {
+                        if (chips[i].re && chips[i].re.test(step || '')) {
+                            current = i;
+                            break;
+                        }
+                    }
+                    status = String(status || '').toLowerCase();
+                    return chips.map(function(chip, index) {
+                        var state = 'waiting';
+                        if (status === 'done' || status === 'packing' || status === 'transferring') {
+                            state = 'ready';
+                        } else if (status === 'error') {
+                            state = current < 0 || index === current ? 'failed' : (index < current ? 'ready' : 'waiting');
+                        } else if (status === 'encoding') {
+                            state = current < 0 ? 'converting' : (index < current ? 'ready' : (index === current ? 'converting' : 'waiting'));
+                        }
+                        return {key: chip.key, state: state};
+                    });
+                }
+
+                function renderRenditionChips(item, step) {
+                    var box = $('#encodeProgress' + item.id).find('.rendition-chips');
+                    var text = String(item.format || renditionFormatById[item.id] || '');
+                    // The format is learned from the Queue Log rows; without it no chips are drawn.
+                    if (!box.length || !text) {
+                        return;
+                    }
+                    var chips = renditionChipStates(text, item.status, step);
+                    var signature = JSON.stringify(chips);
+                    if (box.data('signature') === signature) {
+                        return;
+                    }
+                    box.attr('aria-label', renditionLabels.renditions);
+                    box.data('signature', signature).empty();
+                    chips.forEach(function(chip) {
+                        $('<span/>').addClass('rendition-chip rendition-chip--' + chip.state)
+                            .append($('<i aria-hidden="true"/>').addClass(renditionIcons[chip.state]))
+                            .append($('<span/>').text(' ' + (renditionLabels[chip.key] || text) + ': ' + renditionLabels[chip.state]))
+                            .appendTo(box);
+                    });
+                }
+
                 var checkProgressTimeout = 2000; //2 seconds while something is actively downloading/encoding
                 var queueWaitLabels = <?php echo json_encode([
                     'position' => __('Position %s of %s'),
@@ -925,6 +1004,7 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                                         createQueueItem(item, response.queue_list[i - 1]);
                                     }
                                     updateQueueWait($('#encodeProgress' + item.id), item);
+                                    renderRenditionChips(item, item.status_obs || '');
                                 }
                             }
 
@@ -1320,6 +1400,10 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                         }
                     }).on("draw.dt", function() {
                         /* Executes after data is loaded and rendered */
+                        $("#grid").DataTable().rows().data().each(function(row) {
+                            renditionFormatById[row.id] = row.format;
+                            renderRenditionChips(row, row.status_obs || '');
+                        });
                         grid.find(".command-reQueue").off("click.encoderTable").on("click.encoderTable", function(e) {
                             modal.showPleaseWait();
                             var row = $("#grid").DataTable().row($(this).closest("tr")).data();
