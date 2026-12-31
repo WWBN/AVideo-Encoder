@@ -463,6 +463,28 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
             </div>
 
             <script>
+                $(function() {
+                    var activeUploads = new Set();
+
+                    function warnBeforeLeaving(event) {
+                        event.preventDefault();
+                        event.returnValue = true;
+                    }
+
+                    // Blueimp emits start and stop once per batch on the widget inside the upload pane.
+                    $('#upload').on('fileuploadstart.encoderLeave', function(event) {
+                        if (!activeUploads.size) {
+                            window.addEventListener('beforeunload', warnBeforeLeaving);
+                        }
+                        activeUploads.add(event.target);
+                    }).on('fileuploadstop.encoderLeave', function(event) {
+                        if (activeUploads.delete(event.target) && !activeUploads.size) {
+                            window.removeEventListener('beforeunload', warnBeforeLeaving);
+                        }
+                    });
+                });
+            </script>
+            <script>
                 var encodingNowIds = new Array();
                 var localEncoderURL = <?php echo json_encode($localEncoderLaunchURL, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
                 var localEncoderRetryLabel = <?php echo json_encode(__('Try this import on your computer with Local Encoder'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
