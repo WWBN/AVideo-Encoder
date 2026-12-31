@@ -322,6 +322,37 @@ $settings = [
     <?php
     // The dashboard counts all watched errors before limiting the table to 30 jobs.
     $failedCount = intval($stats['errors'] ?? 0);
+    $filterLabels = [
+        'all' => $tr('All'),
+        'waiting' => $tr('Waiting'),
+        'processing' => $tr('Processing'),
+        'failed' => $tr('Failed'),
+        'stalled' => $tr('Stalled'),
+    ];
+    $reasonFilters = [
+        EncoderMonitor::REASON_DOWNLOAD => 'download',
+        EncoderMonitor::REASON_CONVERSION => 'conversion',
+        EncoderMonitor::REASON_TRANSFER => 'transfer',
+    ];
+    // Stalled: a processing job whose worker process was not found.
+    $jobGroup = function ($job) {
+        if ($job['group'] === EncoderMonitor::GROUP_ERROR) {
+            return 'failed';
+        }
+        if ($job['group'] === EncoderMonitor::GROUP_PROCESSING && !empty($job['dead_since'])) {
+            return 'stalled';
+        }
+        return (string) $job['group'];
+    };
+    $filterCounts = array_fill_keys(array_keys($filterLabels), 0);
+    foreach ($monitor['jobs'] as $job) {
+        $filterCounts['all']++;
+        $jobFilter = $jobGroup($job);
+        if (isset($filterCounts[$jobFilter])) {
+            $filterCounts[$jobFilter]++;
+        }
+    }
+    $filterCapped = $monitor['jobsTotal'] > $filterCounts['all'];
     ?>
     <section class="panel panel-default version-card monitor-jobs">
         <div class="version-card-heading">
@@ -333,6 +364,26 @@ $settings = [
                 </button>
             <?php } ?>
         </div>
+        <?php if ($filterCapped) { ?>
+            <p class="text-muted small"><?php echo $esc(sprintf($tr('Filters apply to the %d most relevant of %d jobs. The Queue Log tab lists all of them.'), $filterCounts['all'], $monitor['jobsTotal'])); ?></p>
+        <?php } ?>
+        <div class="monitor-chips" role="group" aria-label="<?php echo $esc($tr('Filter jobs by status')); ?>">
+            <?php foreach ($filterLabels as $filter => $label) { ?>
+                <button type="button" class="btn btn-default btn-xs monitor-chip" data-monitor-filter="<?php echo $esc($filter); ?>" aria-pressed="<?php echo $filter === 'all' ? 'true' : 'false'; ?>">
+                    <?php echo $esc($label); ?> <span class="badge"><?php echo intval($filterCounts[$filter]); ?></span>
+                </button>
+            <?php } ?>
+        </div>
+        <label class="monitor-reason-filter" hidden>
+            <?php echo $esc($tr('Failure reason')); ?>
+            <select class="form-control input-sm" data-monitor-reason-filter>
+                <option value="all"><?php echo $esc($tr('All reasons')); ?></option>
+                <?php foreach ($reasonFilters as $reasonKey => $reasonValue) { ?>
+                    <option value="<?php echo $esc($reasonValue); ?>"><?php echo $esc($reasonLabels[$reasonKey]); ?></option>
+                <?php } ?>
+            </select>
+        </label>
+        <p class="monitor-filter-empty text-muted" role="status" hidden><?php echo $esc($filterCapped ? $tr('No matching jobs in this list.') : $tr('No jobs in this status')); ?></p>
         <?php if (empty($monitor['jobs'])) { ?>
             <div class="monitor-empty text-muted">
                 <i class="fas fa-check-circle" aria-hidden="true"></i>
@@ -358,7 +409,8 @@ $settings = [
                             $jobTitle = $job['title'] !== null && $job['title'] !== '' ? $job['title'] : $tr('Untitled');
                             $result = (string) $job['last_result'];
                             ?>
-                            <tr>
+                            <?php $rowReason = $isError ? ($reasonFilters[EncoderMonitor::getErrorReason((string) ($job['status_obs'] ?? ''))] ?? '') : ''; ?>
+                            <tr data-monitor-group="<?php echo $esc($jobGroup($job)); ?>"<?php if ($rowReason !== '') { ?> data-monitor-reason="<?php echo $esc($rowReason); ?>"<?php } ?>>
                                 <td>
                                     <span class="monitor-title"><?php echo $esc($jobTitle); ?></span>
                                     <small class="text-muted">#<?php echo $jobId; ?> &middot; <?php echo $esc($streamerHost($job['streamers_id'])); ?></small>
