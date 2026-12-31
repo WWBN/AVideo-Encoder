@@ -300,6 +300,60 @@
     cursor: help;
 }
 
+.monitor-duration-label,
+.monitor-details[hidden] {
+    display: none;
+}
+
+.monitor-details-toggle {
+    margin-top: 6px;
+}
+
+.monitor-details {
+    margin-top: 8px;
+    padding: 12px;
+    max-width: 38em;
+    border: 1px solid var(--monitor-line);
+    border-radius: 8px;
+    background: var(--bs-body-bg, Canvas);
+    color: var(--bs-body-color, CanvasText);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.monitor-details h4 {
+    margin: 0 0 8px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.monitor-details p strong {
+    display: block;
+}
+
+.monitor-details-text {
+    max-width: 100%;
+    max-height: 14em;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.monitor-details-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.monitor-details-toggle:focus-visible,
+.monitor-details-text:focus-visible,
+.monitor-details-actions button:focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 2px;
+}
+
 .monitor-dashboard .monitor-stall,
 .monitor-dashboard .monitor-retry {
     font-weight: 700;
@@ -370,6 +424,36 @@
 }
 
 @media (max-width: 767px) {
+    .monitor-table,
+    .monitor-table > tbody {
+        display: block;
+        width: 100%;
+    }
+    .monitor-table > thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+    .monitor-table > tbody > tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        border-bottom: 1px solid var(--monitor-line);
+    }
+    .monitor-jobs .monitor-table > tbody > tr > td {
+        min-width: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        border: 0;
+    }
+    .monitor-table .monitor-title {
+        max-width: 100%;
+        white-space: normal;
+    }
+    .monitor-duration-label { display: inline; }
+    .monitor-details-toggle,
+    .monitor-details-actions .btn,
     .monitor-jobs .monitor-retry-all {
         flex: 0 0 100%;
         width: 100%;

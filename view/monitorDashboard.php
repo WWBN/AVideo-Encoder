@@ -94,6 +94,32 @@ $reasonLabels = [
     EncoderMonitor::REASON_NO_VIDEO => $tr('Video not found on the site'),
     EncoderMonitor::REASON_UNKNOWN => $tr('Unknown error'),
 ];
+$reasonHelp = [
+    EncoderMonitor::REASON_DOWNLOAD => [
+        $tr('The Encoder could not fetch the source file.'),
+        $tr('Check that the source URL or file is accessible to the Encoder, then retry the job.'),
+    ],
+    EncoderMonitor::REASON_CONVERSION => [
+        $tr('The Encoder could not convert the source file.'),
+        $tr('Check that the source plays correctly and that the Encoder has enough free disk space before retrying.'),
+    ],
+    EncoderMonitor::REASON_TRANSFER => [
+        $tr('The Encoder could not deliver the video to the site.'),
+        $tr('Check the site connection and upload limits. If the output files were kept, use Recheck in Queue Log.'),
+    ],
+    EncoderMonitor::REASON_WORKER => [
+        $tr('The worker stopped before the job finished.'),
+        $tr('Check the Encoder log and available memory and disk space before retrying.'),
+    ],
+    EncoderMonitor::REASON_NO_VIDEO => [
+        $tr('The site did not return a video ID.'),
+        $tr('Check the site log for errors when the video entry was created.'),
+    ],
+    EncoderMonitor::REASON_UNKNOWN => [
+        $tr('The Encoder could not identify the cause of the failure.'),
+        $tr('Compare the error below with the entry for this job in Queue Log before retrying.'),
+    ],
+];
 $issueLabels = [
     EncoderMonitor::ISSUE_UNREACHABLE => $tr('Did not answer. Its alerts are paused for an hour.'),
     EncoderMonitor::ISSUE_NO_ENDPOINT => $tr('Does not receive encoder alerts yet. Update the software of that site.'),
@@ -328,17 +354,40 @@ $settings = [
                         <?php foreach ($monitor['jobs'] as $job) {
                             $tone = isset($groupTones[$job['group']]) ? $groupTones[$job['group']] : 'muted';
                             $isError = $job['group'] === EncoderMonitor::GROUP_ERROR;
+                            $jobId = intval($job['id']);
+                            $jobTitle = $job['title'] !== null && $job['title'] !== '' ? $job['title'] : $tr('Untitled');
                             $result = (string) $job['last_result'];
                             ?>
                             <tr>
                                 <td>
-                                    <span class="monitor-title"><?php echo $esc($job['title'] !== null && $job['title'] !== '' ? $job['title'] : $tr('Untitled')); ?></span>
-                                    <small class="text-muted">#<?php echo intval($job['id']); ?> &middot; <?php echo $esc($streamerHost($job['streamers_id'])); ?></small>
+                                    <span class="monitor-title"><?php echo $esc($jobTitle); ?></span>
+                                    <small class="text-muted">#<?php echo $jobId; ?> &middot; <?php echo $esc($streamerHost($job['streamers_id'])); ?></small>
                                 </td>
                                 <td>
                                     <span class="version-pill text-<?php echo $esc($tone); ?>"><?php echo $esc($tr(ucfirst((string) $job['status']))); ?></span>
-                                    <?php if ($isError) { ?>
-                                        <small class="text-muted monitor-reason" title="<?php echo $esc($job['status_obs']); ?>"><?php echo $esc($reasonLabels[EncoderMonitor::getErrorReason($job['status_obs'])]); ?></small>
+                                    <?php if ($isError) {
+                                        $errorText = (string) ($job['status_obs'] ?? '');
+                                        $reason = EncoderMonitor::getErrorReason($errorText);
+                                        $escapedError = str_replace("\r", '&#13;', $esc($errorText));
+                                        ?>
+                                        <small class="text-muted monitor-reason" title="<?php echo $escapedError; ?>"><?php echo $esc($reasonLabels[$reason] ?? $reasonLabels[EncoderMonitor::REASON_UNKNOWN]); ?></small>
+                                        <?php if ($job['status'] === Encoder::STATUS_ERROR && trim($errorText) !== '') {
+                                            [$cause, $nextStep] = $reasonHelp[$reason] ?? $reasonHelp[EncoderMonitor::REASON_UNKNOWN];
+                                            ?>
+                                            <button type="button" class="btn btn-default btn-sm monitor-details-toggle" id="monitor-toggle-<?php echo $jobId; ?>"
+                                                data-job="<?php echo $jobId; ?>" aria-expanded="false" aria-controls="monitor-details-<?php echo $jobId; ?>"
+                                                data-details="<?php echo $esc($tr('Details')); ?>" data-hide="<?php echo $esc($tr('Hide')); ?>"><?php echo $esc($tr('Details')); ?></button>
+                                            <div id="monitor-details-<?php echo $jobId; ?>" class="monitor-details" hidden>
+                                                <h4>#<?php echo $jobId; ?> &middot; <?php echo $esc($jobTitle); ?></h4>
+                                                <p><strong><?php echo $esc($tr('Cause')); ?></strong> <?php echo $esc($cause); ?></p>
+                                                <p><strong><?php echo $esc($tr('Next step')); ?></strong> <?php echo $esc($nextStep); ?></p>
+                                                <pre id="monitor-error-<?php echo $jobId; ?>" tabindex="0" aria-label="<?php echo $esc($tr('Error details')); ?>" class="monitor-details-text"><span><?php echo $escapedError; ?></span></pre>
+                                                <div class="monitor-details-actions">
+                                                    <button type="button" class="btn btn-default btn-sm" id="monitor-copy-<?php echo $jobId; ?>" data-monitor-copy="<?php echo $escapedError; ?>"><?php echo $esc($tr('Copy')); ?></button>
+                                                    <button type="button" class="btn btn-default btn-sm" id="monitor-download-<?php echo $jobId; ?>" data-monitor-download="<?php echo $escapedError; ?>" data-filename="encoder-job-<?php echo $jobId; ?>-error.txt"><?php echo $esc($tr('Download .txt')); ?></button>
+                                                </div>
+                                            </div>
+                                        <?php } ?>
                                         <?php if (Encoder::isAutoRetryPending($job['status_obs'], $job['retry_count'])) { ?>
                                             <small class="text-info monitor-retry"><i class="fas fa-redo-alt" aria-hidden="true"></i> <?php echo $esc(sprintf($tr('Retrying automatically (%d/%d)'), $job['retry_count'], Encoder::MAX_AUTO_RETRIES)); ?></small>
                                         <?php } ?>
@@ -347,7 +396,7 @@ $settings = [
                                         <small class="text-danger monitor-stall"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> <?php echo $esc($tr('Worker process not found')); ?></small>
                                     <?php } ?>
                                 </td>
-                                <td><?php echo $esc($duration($job['minutes'])); ?></td>
+                                <td><span class="monitor-duration-label"><?php echo $esc($tr('In this state')); ?> </span><?php echo $esc($duration($job['minutes'])); ?></td>
                                 <td class="hidden-xs">
                                     <?php if (empty($job['alerts_sent']) && $result === '') { ?>
                                         <span class="text-muted">&ndash;</span>
