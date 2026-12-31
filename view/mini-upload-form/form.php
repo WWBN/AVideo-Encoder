@@ -32,6 +32,20 @@
         <!-- The file uploads will be shown here -->
     </ul>
 </form>
+<script>
+    window.uploadErrorText = <?php
+    echo json_encode([
+        'network' => __('Your connection was lost. Check your internet and press Retry.'),
+        'tooLarge' => __('This file is too large. The limit is %s.'),
+        'format' => __('This file type is not supported. Allowed formats: %s.'),
+        'busy' => __('The server is busy or out of memory right now. Wait a minute and press Retry.'),
+        'duplicate' => __('This file is already being processed. Wait a moment before trying again.'),
+        'generic' => __('The upload failed. Press Retry.'),
+        'retry' => __('Retry'),
+        'allowed' => isset($global['allowed']) && is_array($global['allowed']) ? array_values($global['allowed']) : [],
+    ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+    ?>;
+</script>
 <!-- JavaScript Includes -->
 <script src="view/mini-upload-form/assets/js/jquery.knob.js"></script>
 

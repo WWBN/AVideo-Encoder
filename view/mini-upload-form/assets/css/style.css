@@ -127,6 +127,45 @@
     color:red;
 }
 
+#upload ul li.upload-failed{
+    height:auto;
+    min-height:70px;
+}
+
+#upload ul li.upload-failed p{
+    position:static;
+    width:auto;
+    white-space:normal;
+    margin:0 0 6px 85px;
+}
+
+#upload ul li .upload-error-msg{
+    color:#ff8a80;
+    font-size:14px;
+    overflow-wrap:anywhere;
+}
+
+#upload ul li .upload-retry{
+    min-height:44px;
+    margin-left:85px;
+}
+
+#upload ul li .upload-retry:focus-visible{
+    outline:3px solid #fff;
+    outline-offset:2px;
+}
+
+@media (max-width:480px){
+    #upload ul li.upload-failed p{
+        margin-left:70px;
+    }
+    #upload ul li .upload-retry{
+        display:block;
+        width:calc(100% - 70px);
+        margin-left:70px;
+    }
+}
+
 #upload ul li.error span{
     height: 16px;
     background-position: 0 -12px;
