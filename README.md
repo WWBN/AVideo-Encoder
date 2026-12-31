@@ -142,6 +142,25 @@ Since version 4.x, the streamer and encoder are separated so they can be deploye
 	<a href="https://github.com/WWBN/AVideo-Encoder" target="_blank">Download Encoder</a>
 </p>
 
+# GPU encoding (optional)
+
+HLS videos can be encoded with an NVIDIA card (NVENC). It is off by default: turn it on in **Configurations → GPU Encoding** after running the 8.4 database update. MP4 and WebM still use the CPU.
+
+Requirements: an NVIDIA card with NVENC, its driver, and an FFmpeg build with `h264_nvenc`. Check it as the web server user, because that user runs the queue:
+
+```sh
+sudo -u www-data ffmpeg -v error -f lavfi -i testsrc2=s=1280x720 -t 2 -c:v h264_nvenc -preset p6 -tune hq -f null - && echo OK
+```
+
+If this works in a terminal but jobs always fall back to the CPU, PHP-FPM is probably not allowed to see the card. Distribution packages often set `PrivateDevices=true`, which hides `/dev/nvidia*`. Allow it with `sudo systemctl edit php8.3-fpm` (use your PHP version) and restart the service:
+
+```ini
+[Service]
+PrivateDevices=false
+```
+
+When the GPU fails (missing card, session limit, unsupported source), the partial files are deleted and the same job runs again with `libx264`. The reason is written to the Encoder log: search for `GPU encoding failed`.
+
 # Older version
 If you want the old version with Streamer and Encoder together (Version 3.4.1) download it <a href="https://github.com/WWBN/AVideo/releases/tag/3.4.1">here</a>
 

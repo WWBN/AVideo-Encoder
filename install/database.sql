@@ -109,6 +109,7 @@ CREATE TABLE IF NOT EXISTS `configurations_encoder` (
   `version` VARCHAR(10) NULL,
   `autodelete` TINYINT(1) NULL DEFAULT 1,
   `resolutions` VARCHAR(128) NULL,
+  `gpuEncoder` TINYINT(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`))
 ENGINE = InnoDB;
 

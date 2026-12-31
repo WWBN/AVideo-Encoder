@@ -83,6 +83,26 @@ if (Login::isAdmin()) {
             </div>
 
             <div class="panel panel-default">
+                <div class="panel-heading"><span class="icon-badge"><i class="fas fa-microchip" aria-hidden="true"></i></span> <?php echo __('GPU Encoding'); ?></div>
+                <div class="panel-body">
+                    <?php
+                    $gpuEncoderDisabled = "";
+                    if ($config->currentVersionLowerThen("8.4")) {
+                        $gpuEncoderDisabled = "disabled";
+                        ?>
+                        <div class="alert alert-info">
+                            <i class="fas fa-info-circle"></i>
+                            <?php echo __('Please upgrade to enable this feature'); ?>
+                        </div>
+                        <?php
+                    }
+                    ?>
+                    <label for="gpuEncoder"><input type="checkbox" id="gpuEncoder" value="1" <?php echo $gpuEncoderDisabled; ?> <?php if ($config->getGpuEncoder()) { ?>checked="checked"<?php } ?> /> <?php echo __('Use the NVIDIA GPU (NVENC) for HLS videos'); ?></label>
+                    <br><small class="text-muted"><?php echo __('Requires an NVIDIA card, its driver and an FFmpeg build with h264_nvenc. If the GPU fails, the video is encoded again with the CPU.'); ?></small>
+                </div>
+            </div>
+
+            <div class="panel panel-default">
                 <div class="panel-heading"><span class="icon-badge"><i class="fas fa-shield-alt" aria-hidden="true"></i></span> <?php echo __('Access & Queue Defaults'); ?></div>
                 <div class="panel-body">
                     <div class="form-group">

@@ -1138,6 +1138,17 @@ if (!class_exists('Format')) {
                 $progressFile = "{$global['systemRootPath']}videos/{$encoder_queue_id}_tmpFile_progress.txt";
                 _error_log("AVideo-Encoder Format::exec  Start Encoder [{$code}] {$progressFile} ");
                 $encoder->exec($code . " 1> \"{$progressFile}\"  2>&1", $output, $return_val);
+                $cpuCode = self::getCPUFallbackCode($code, $progressFile, $return_val);
+                if ($cpuCode !== '' && $encoder->getStatus() === Encoder::STATUS_ENCODING) {
+                    _error_log("Format::exec job={$encoder_queue_id} GPU encoding failed, encoding again with the CPU. Reason: "
+                        . ($return_val !== 0 ? self::getFFmpegFailureMessage($progressFile, $return_val) : self::$lastValidationError));
+                    self::removePartialRenditions($destinationFile);
+                    $code = $cpuCode;
+                    $obj->code = $code;
+                    $output = array();
+                    $return_val = 0;
+                    $encoder->exec($code . " 1> \"{$progressFile}\"  2>&1", $output, $return_val);
+                }
                 $obj->exit_code = (int) $return_val;
                 $invalidOutput = $return_val === 0 && self::progressFileHasVideosWithErrors($progressFile);
                 if ($return_val !== 0 || $invalidOutput) {
@@ -1159,6 +1170,31 @@ if (!class_exists('Format')) {
                 }
             }
             return $obj;
+        }
+
+        /**
+         * The GPU can be missing, busy (session limit) or reject the source. Returns the same command for the CPU
+         * when an NVENC job failed or wrote an invalid file, or an empty string when there is nothing to repeat.
+         */
+        public static function getCPUFallbackCode($code, $progressFile, $return_val)
+        {
+            if (strpos($code, HLSProcessor::NVENC_VIDEO_ENCODER) === false) {
+                return '';
+            }
+            if ($return_val === 0 && !self::progressFileHasVideosWithErrors($progressFile)) {
+                return '';
+            }
+            return str_replace(HLSProcessor::NVENC_VIDEO_ENCODER, HLSProcessor::CPU_VIDEO_ENCODER, $code);
+        }
+
+        /** Deletes what the failed attempt wrote. The key, the master playlist and the audio tracks stay. */
+        public static function removePartialRenditions($destinationFile)
+        {
+            foreach (glob("{$destinationFile}res*/*") ?: array() as $partialFile) {
+                if (is_file($partialFile)) {
+                    unlink($partialFile);
+                }
+            }
         }
 
         public static function progressFileHasVideosWithErrors($progressFilename)

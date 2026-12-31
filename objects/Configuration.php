@@ -8,7 +8,7 @@ if (!class_exists('Configuration')) {
 
     class Configuration extends ObjectYPT {
 
-        protected $allowedStreamersURL, $defaultPriority, $version, $autodelete, $resolutions;
+        protected $allowedStreamersURL, $defaultPriority, $version, $autodelete, $resolutions, $gpuEncoder;
 
         static function getSearchFieldsNames() {
             return array('allowedStreamersURL');
@@ -76,6 +76,14 @@ if (!class_exists('Configuration')) {
 
         function setAutodelete($autodelete) {
             $this->autodelete = (empty($autodelete) || strtolower($autodelete) === 'false') ? 0 : 1;
+        }
+
+        function getGpuEncoder() {
+            return !empty($this->gpuEncoder);
+        }
+
+        function setGpuEncoder($gpuEncoder) {
+            $this->gpuEncoder = (empty($gpuEncoder) || strtolower($gpuEncoder) === 'false') ? 0 : 1;
         }
 
         function currentVersionLowerThen($version) {
