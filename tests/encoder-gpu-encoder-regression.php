@@ -79,15 +79,20 @@ try {
     expectGpu(str_replace(HLSProcessor::NVENC_VIDEO_ENCODER, HLSProcessor::CPU_VIDEO_ENCODER, $gpu) === $cpu, 'both commands differ only in the encoder');
 
     // When a job must be repeated
-    $progress = $directory . '/videos/1_tmpFile_progress.txt';
     $playlist = $directory . '/videos/job/res720/index.m3u8';
-    file_put_contents($playlist, '#EXTM3U');
-    file_put_contents($progress, "Output #0, hls, to '{$playlist}':\n");
-    expectGpu(Format::getCPUFallbackCode($gpu, $progress, 0) === '', 'a successful GPU job is not repeated');
-    expectGpu(Format::getCPUFallbackCode($gpu, $progress, 1) === $cpu, 'a failed GPU job is repeated with the CPU');
-    expectGpu(Format::getCPUFallbackCode($cpu, $progress, 1) === '', 'a failed CPU job is not repeated');
-    file_put_contents($progress, '');
-    expectGpu(Format::getCPUFallbackCode($gpu, $progress, 0) === $cpu, 'invalid GPU output is repeated with the CPU');
+    expectGpu(Format::getCPUFallbackCode($gpu, 0, false) === '', 'a successful GPU job is not repeated');
+    expectGpu(Format::getCPUFallbackCode($gpu, 1, false) === $cpu, 'a failed GPU job is repeated with the CPU');
+    expectGpu(Format::getCPUFallbackCode($cpu, 1, false) === '', 'a failed CPU job is not repeated');
+    expectGpu(Format::getCPUFallbackCode($cpu, 0, true) === '', 'invalid CPU output is not repeated');
+    expectGpu(Format::getCPUFallbackCode($gpu, 0, true) === $cpu, 'invalid GPU output is repeated with the CPU');
+
+    // The fallback decision reuses the first validation result: the outputs are validated once per attempt.
+    $source = file_get_contents(dirname(__DIR__) . '/objects/Format.php');
+    $start = strpos($source, '$encoder->exec($code');
+    $attempts = substr($source, $start, strpos($source, '$obj->exit_code', $start) - $start);
+    expectGpu(substr_count($attempts, 'progressFileHasVideosWithErrors(') === 2 && substr_count($attempts, '$encoder->exec(') === 2, 'one validation per encode attempt');
+    $fallback = new ReflectionMethod('Format', 'getCPUFallbackCode');
+    expectGpu(strpos(implode('', array_slice(file(dirname(__DIR__) . '/objects/Format.php'), $fallback->getStartLine() - 1, $fallback->getEndLine() - $fallback->getStartLine() + 1)), 'progressFileHasVideosWithErrors') === false, 'the fallback decision does not validate again');
 
     // The decision uses the queue row as it is now, not the instance loaded before the first attempt.
     Encoder::$rows[7] = ['id' => 7, 'status' => 'encoding'];
