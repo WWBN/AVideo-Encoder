@@ -225,6 +225,20 @@
     overflow-y: auto;
 }
 
+.monitor-jobs .table-responsive {
+    background-image:
+        linear-gradient(to top, var(--bs-body-bg, Canvas) 50%, transparent),
+        linear-gradient(to top, var(--monitor-line), transparent);
+    background-position: center bottom;
+    background-size: 100% 28px, 100% 14px;
+    background-repeat: no-repeat;
+    background-attachment: local, scroll;
+}
+
+.monitor-jobs .monitor-table > tbody {
+    --bs-table-bg: transparent;
+}
+
 .monitor-empty {
     padding: 24px 0;
     text-align: center;
