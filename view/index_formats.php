@@ -21,11 +21,11 @@
         <div class="input-container <?php echo getCSSAnimationClassAndStyle('animate__flipInY', 'format', 0.2); ?>">
             <input type="radio" id="inputAutoHLS" name="format" class="radio-button"
                    <?php echo ($_COOKIE['format'] === 'inputAutoHLS') ? 'checked' : ''; ?>>
-            <div class="radio-tile">
+            <div class="radio-tile" title="HTTP Live Streaming (HLS, .m3u8)">
                 <div class="icon fly-icon">
                     <i class="fas fa-stream" aria-hidden="true"></i>
                 </div>
-                <label for="inputAutoHLS" class="radio-tile-label">HLS</label>
+                <label for="inputAutoHLS" class="radio-tile-label" title="HTTP Live Streaming (HLS, .m3u8)">HLS</label>
             </div>
         </div>
         <?php
@@ -70,11 +70,11 @@
         <div class="input-container <?php echo getCSSAnimationClassAndStyle('animate__flipInY', 'format', 0.2); ?>">
             <input type="radio" id="inputAutoWebm" name="format" class="radio-button"
                    <?php echo ($_COOKIE['format'] === 'inputAutoWebm') ? 'checked' : ''; ?>>
-            <div class="radio-tile">
+            <div class="radio-tile" title="WebM (.webm)">
                 <div class="icon fly-icon">
                     <i class="fas fa-film" aria-hidden="true"></i>
                 </div>
-                <label for="inputAutoWebm" class="radio-tile-label">WEBM</label>
+                <label for="inputAutoWebm" class="radio-tile-label" title="WebM (.webm)">WEBM</label>
             </div>
         </div>
         <?php
