@@ -64,6 +64,60 @@ foreach ($obj->queue_list as &$queueItem) {
 unset($queueItem);
 $obj->queue_size = count($obj->queue_list);
 
+// Rank only the waiting jobs already visible in this status response.
+$waiting = [];
+$processing = 0;
+foreach ($obj->queue_list as $key => $job) {
+    if ($job['status'] === Encoder::STATUS_QUEUE) {
+        $waiting[$key] = $job;
+    } elseif (in_array($job['status'], [Encoder::STATUS_DOWNLOADING, Encoder::STATUS_ENCODING,
+        Encoder::STATUS_PACKING, Encoder::STATUS_FIXING, Encoder::STATUS_TRANSFERRING], true)) {
+        $processing++;
+    }
+}
+
+if ($waiting) {
+    // Match the worker's priority order without changing the response order.
+    uasort($waiting, function ($a, $b) {
+        $priorityA = (int) ($a['priority'] ?? $a['streamer_priority'] ?? 0);
+        $priorityB = (int) ($b['priority'] ?? $b['streamer_priority'] ?? 0);
+        return ($priorityA <=> $priorityB) ?: ((int) $a['id'] <=> (int) $b['id']);
+    });
+
+    // Read only recent durations, scoped to the signed-in Streamer unless an admin.
+    $average = 0;
+    $streamerId = (int) Login::getStreamerId();
+    $allStreamers = !$isAPIRequest && Login::isAdmin();
+    if ($allStreamers || $streamerId > 0) {
+        $scope = $allStreamers ? '' : ' AND streamers_id = ' . $streamerId;
+        $sql = 'SELECT TIMESTAMPDIFF(SECOND, created, modified) AS seconds FROM ' . Encoder::getTableName()
+            . " WHERE status = 'done'" . $scope
+            . ' AND TIMESTAMPDIFF(SECOND, created, modified) BETWEEN 1 AND 604800'
+            . ' ORDER BY modified DESC, id DESC LIMIT 10';
+        try {
+            $result = $global['mysqli']->query($sql);
+            $durations = [];
+            while ($result && ($row = $result->fetch_assoc())) {
+                $durations[] = (int) $row['seconds'];
+            }
+            if ($durations) {
+                $average = array_sum($durations) / count($durations);
+            }
+        } catch (mysqli_sql_exception $error) {
+            // Positions remain useful when completed-job history is unavailable.
+        }
+    }
+
+    $position = 0;
+    foreach ($waiting as $key => $job) {
+        $obj->queue_list[$key]['queue_position'] = ++$position;
+        $obj->queue_list[$key]['queue_waiting_total'] = count($waiting);
+        if ($average > 0) {
+            $obj->queue_list[$key]['queue_wait_seconds'] = (int) round($average * ($processing + $position));
+        }
+    }
+}
+
 if (count($obj->encoding) == 0) {
     if (empty($obj->queue_list)) {
         $obj->msg = "There is no file on queue";

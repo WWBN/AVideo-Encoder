@@ -1,7 +1,7 @@
 <?php
 define('INSTALLER_PRODUCT', 'Encoder');
 // Schema version created by install/database.sql: the newest update/updateDb.v*.sql.
-define('INSTALLER_SCHEMA_VERSION', '8.3');
+define('INSTALLER_SCHEMA_VERSION', '8.4');
 // Setup must work without loading the application's database configuration.
 function installerRoot() { return str_replace('\\', '/', dirname(__DIR__)) . '/'; }
 // A root CLI install (common in Docker entrypoints) must not leave configuration.php

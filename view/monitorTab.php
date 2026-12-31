@@ -5,7 +5,8 @@ if (!Login::isAdmin()) {
     return;
 }
 ?>
-<div id="monitor" class="tab-pane fade">
+<div id="monitor" class="tab-pane fade" tabindex="-1">
+    <div id="monitorRetryStatus" role="status" aria-live="polite"></div>
     <div id="encoderMonitorDashboard" class="monitor-loading text-muted">
         <i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i> <?php echo __('Loading the monitor status...'); ?>
     </div>
@@ -20,6 +21,11 @@ $(function () {
     var dismissURL = <?php echo json_encode($global['webSiteRootURL'] . 'view/monitorDismiss.json.php?' . getPHPSessionIDURL(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
     var dismissToken = <?php echo json_encode(getEncoderAdminCSRFToken()); ?>;
     var dismissFailed = <?php echo json_encode(__('Could not dismiss the notice. Refresh the page and try again.', true)); ?>;
+    var retryURL = <?php echo json_encode($global['webSiteRootURL'] . 'view/monitorRetryFailed.json.php?' . getPHPSessionIDURL(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+    var retryConfirm = <?php echo json_encode(__('Retry all currently failed jobs? The last refresh showed %d. Newly failed jobs will also be included.', true), JSON_HEX_TAG); ?>;
+    var retrySuccess = <?php echo json_encode(__('%d job(s) requeued', true), JSON_HEX_TAG); ?>;
+    var retryFailed = <?php echo json_encode(__('Could not retry failed jobs. Refresh the page and try again.', true), JSON_HEX_TAG); ?>;
+    var retrying = false;
 
     function isOpen() {
         return $('#monitor').hasClass('active');
@@ -29,17 +35,23 @@ $(function () {
         tab.find('.monitor-tab-dot').attr('class', 'monitor-tab-dot text-' + tone);
     }
     function refresh(manual) {
-        if (loading) { return; }
+        if (loading || retrying) { return; }
         loading = true;
+        var retryFocused = document.activeElement === document.getElementById('monitorRetryAll');
+        $('#monitorRetryAll').prop('disabled', true);
         $('#encoderMonitorRefresh').prop('disabled', true).find('i').addClass('fa-spin');
-        $.ajax({url: url, dataType: 'html', cache: false, timeout: 30000}).done(function (html) {
+        return $.ajax({url: url, dataType: 'html', cache: false, timeout: 30000}).done(function (html) {
             $('#encoderMonitorDashboard').replaceWith(html);
             updateDot();
         }).fail(function () {
             if (manual) { window.avideoToastError?.(failedText); }
         }).always(function () {
             loading = false;
+            $('#monitorRetryAll').prop('disabled', false).removeAttr('aria-busy');
             $('#encoderMonitorRefresh').prop('disabled', false).find('i').removeClass('fa-spin');
+            if (retryFocused && isOpen() && document.activeElement === document.body) {
+                (document.getElementById('monitorRetryAll') || document.getElementById('monitorJobsHeading') || document.getElementById('monitor')).focus();
+            }
         });
     }
     function setHash(open) {
@@ -60,6 +72,60 @@ $(function () {
         $('html, body').animate({scrollTop: $('#mainTabs').offset().top - 70}, 200);
     });
     $(document).on('click', '#encoderMonitorRefresh', function () { refresh(true); });
+    function retryNotice(message, error) {
+        var status = $('#monitorRetryStatus');
+        status.toggleClass('sr-only', typeof $.toast === 'function').text(message);
+        if (typeof $.toast === 'function') {
+            $.toast({
+                text: $('<span>').text(message).html(),
+                icon: error ? 'error' : 'success',
+                showHideTransition: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'plain' : 'fade'
+            });
+        }
+    }
+    $(document).on('click', '#monitorRetryAll', function () {
+        var button = $(this);
+        var count = Number(button.attr('data-count'));
+        if (loading || retrying || !Number.isSafeInteger(count) || count < 1) { return; }
+        if (!window.confirm(retryConfirm.replace('%d', count))) { return; }
+        retrying = true;
+        var retryButton = this;
+        var hadFocus = document.activeElement === retryButton;
+        function restoreRetryFocus() {
+            if (hadFocus && isOpen() && document.activeElement === document.body) {
+                retryButton.focus();
+            }
+        }
+        button.prop('disabled', true).attr('aria-busy', 'true');
+        $('#encoderMonitorRefresh').prop('disabled', true);
+        $('#monitorRetryStatus').text('');
+        function failed() {
+            retrying = false;
+            button.prop('disabled', false).removeAttr('aria-busy');
+            $('#encoderMonitorRefresh').prop('disabled', false);
+            restoreRetryFocus();
+            retryNotice(retryFailed, true);
+        }
+        $.ajax({url: retryURL, type: 'POST', dataType: 'json', timeout: 15000,
+            data: {csrfToken: dismissToken}
+        }).done(function (response) {
+            if (!response || response.error !== false || !Number.isSafeInteger(response.requeued) || response.requeued < 0) {
+                failed();
+                return;
+            }
+            retrying = false;
+            var message = retrySuccess.replace('%d', response.requeued);
+            refresh(false).done(function () {
+                if (isOpen() && document.activeElement === document.body) {
+                    (document.getElementById('monitorJobsHeading') || document.getElementById('monitor')).focus();
+                }
+                retryNotice(message, false);
+            }).fail(function () {
+                restoreRetryFocus();
+                retryNotice(message + '. ' + failedText, true);
+            });
+        }).fail(failed);
+    });
     $(document).on('click', '[data-monitor-dismiss]', function () {
         var button = $(this);
         var id = button.attr('data-streamer-id');

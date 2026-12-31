@@ -867,6 +867,11 @@ body {
     margin-left: 10px;
 }
 
+.queue-item-heading .queue-position {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
 .label-status {
     margin-left: 10px;
 }
