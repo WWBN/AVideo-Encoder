@@ -24,6 +24,11 @@ class Upload {}
 class Encoder
 {
     const STATUS_ENCODING = 'encoding';
+    public static $rows = [];
+    private $row;
+    public function __construct($id) { $this->row = self::$rows[$id] ?? []; }
+    public function getId() { return $this->row['id'] ?? null; }
+    public function getStatus() { return $this->row['status'] ?? null; }
 }
 function _error_log($message) { error_log($message); }
 
@@ -83,6 +88,15 @@ try {
     expectGpu(Format::getCPUFallbackCode($cpu, $progress, 1) === '', 'a failed CPU job is not repeated');
     file_put_contents($progress, '');
     expectGpu(Format::getCPUFallbackCode($gpu, $progress, 0) === $cpu, 'invalid GPU output is repeated with the CPU');
+
+    // The decision uses the queue row as it is now, not the instance loaded before the first attempt.
+    Encoder::$rows[7] = ['id' => 7, 'status' => 'encoding'];
+    $loadedBefore = new Encoder(7);
+    expectGpu(Format::isStillEncoding(7), 'a job that is still encoding is repeated');
+    Encoder::$rows[7]['status'] = 'error';
+    expectGpu(!Format::isStillEncoding(7), 'a cancelled job is not repeated');
+    unset(Encoder::$rows[7]);
+    expectGpu($loadedBefore->getStatus() === 'encoding' && !Format::isStillEncoding(7), 'a deleted job is not repeated, although the old instance still says encoding');
 
     // Partial files are removed, everything written before the video stays.
     $destination = $directory . '/videos/job/';

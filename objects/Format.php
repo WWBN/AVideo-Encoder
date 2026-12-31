@@ -1139,7 +1139,7 @@ if (!class_exists('Format')) {
                 _error_log("AVideo-Encoder Format::exec  Start Encoder [{$code}] {$progressFile} ");
                 $encoder->exec($code . " 1> \"{$progressFile}\"  2>&1", $output, $return_val);
                 $cpuCode = self::getCPUFallbackCode($code, $progressFile, $return_val);
-                if ($cpuCode !== '' && $encoder->getStatus() === Encoder::STATUS_ENCODING) {
+                if ($cpuCode !== '' && self::isStillEncoding($encoder_queue_id)) {
                     _error_log("Format::exec job={$encoder_queue_id} GPU encoding failed, encoding again with the CPU. Reason: "
                         . ($return_val !== 0 ? self::getFFmpegFailureMessage($progressFile, $return_val) : self::$lastValidationError));
                     self::removePartialRenditions($destinationFile);
@@ -1185,6 +1185,16 @@ if (!class_exists('Format')) {
                 return '';
             }
             return str_replace(HLSProcessor::NVENC_VIDEO_ENCODER, HLSProcessor::CPU_VIDEO_ENCODER, $code);
+        }
+
+        /**
+         * Reads the queue row again: the job can be deleted or cancelled during the GPU attempt, and without pcntl
+         * Encoder::exec() does not refresh its own instance.
+         */
+        public static function isStillEncoding($encoder_queue_id)
+        {
+            $current = new Encoder($encoder_queue_id);
+            return !empty($current->getId()) && $current->getStatus() === Encoder::STATUS_ENCODING;
         }
 
         /** Deletes what the failed attempt wrote. The key, the master playlist and the audio tracks stay. */
