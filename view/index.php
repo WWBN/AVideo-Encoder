@@ -1035,6 +1035,7 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                                 "allowedStreamers": $("#allowedStreamers").val(),
                                 "defaultPriority": $("#defaultPriority").val(),
                                 "autodelete": $("#autodelete").is(":checked"),
+                                "gpuEncoder": $("#gpuEncoder").is(":checked"),
                                 "resolutions": resolutions,
                                 "csrfToken": <?php echo json_encode(getEncoderAdminCSRFToken()); ?>
                             },

@@ -2,6 +2,18 @@
 
 class HLSProcessor
 {
+    const CPU_VIDEO_ENCODER = '-c:v h264';
+    // Without -forced-idr NVENC writes the forced keyframes as plain I-frames, so the HLS segments would not
+    // start with a keyframe and seeking would be slow.
+    const NVENC_VIDEO_ENCODER = '-c:v h264_nvenc -preset p6 -tune hq -forced-idr 1';
+
+    /** Video encoder chosen in the Encoder settings. The CPU is the default. */
+    public static function getVideoEncoder()
+    {
+        $config = new Configuration();
+        return $config->getGpuEncoder() ? self::NVENC_VIDEO_ENCODER : self::CPU_VIDEO_ENCODER;
+    }
+
 
     // Persists a short human-readable stage so the queue UI's status_obs box can
     // show what's happening during the long pre-processing steps that run before
@@ -140,6 +152,7 @@ class HLSProcessor
 
         $ffmpegCommand = '';
         $resolutionsFound = 0;
+        $videoEncoder = self::getVideoEncoder();
         // Generate HLS files for each resolution
         foreach ($resolutions as $key => $value) {
             if ($resolution >= $value) {
@@ -158,7 +171,7 @@ class HLSProcessor
                 $masterPlaylist .= "res{$value}/index.m3u8" . PHP_EOL;
 
                 // Append FFmpeg command for this resolution
-                $ffmpegCommand .= self::getFFmpegCommandForResolution($pathFileName, $value, $rate, $framerate, $audioTracks, $keyInfoFile, $outputFile);
+                $ffmpegCommand .= self::getFFmpegCommandForResolution($pathFileName, $value, $rate, $framerate, $audioTracks, $keyInfoFile, $outputFile, $videoEncoder);
 
                 $resolutionsFound++;
             } else {
@@ -186,7 +199,7 @@ class HLSProcessor
             $masterPlaylist .= "res{$fallbackResolution}/index.m3u8" . PHP_EOL;
 
             // Append FFmpeg command for this resolution
-            $ffmpegCommand .= self::getFFmpegCommandForResolution($pathFileName, $fallbackResolution, $rate, $framerate, $audioTracks, $keyInfoFile, $outputFile);
+            $ffmpegCommand .= self::getFFmpegCommandForResolution($pathFileName, $fallbackResolution, $rate, $framerate, $audioTracks, $keyInfoFile, $outputFile, $videoEncoder);
 
             $resolutionsFound++;
         }
@@ -204,7 +217,7 @@ class HLSProcessor
     }
 
     // FFmpeg Command Generation for HLS with Audio Tracks for a Specific Resolution
-    private static function getFFmpegCommandForResolution($inputFile, $resolution, $bitrate, $framerate, $audioTracks, $keyInfoFile, $outputFile)
+    private static function getFFmpegCommandForResolution($inputFile, $resolution, $bitrate, $framerate, $audioTracks, $keyInfoFile, $outputFile, $videoEncoder = self::CPU_VIDEO_ENCODER)
     {
         // Force a keyframe every 6 seconds to match segment boundaries
         // Also set hls_flags=independent_segments+split_by_time
@@ -218,7 +231,7 @@ class HLSProcessor
             . " -hls_key_info_file {$keyInfoFile} "
             . " -hls_playlist_type vod "
             . " -map 0:v "
-            . " -c:v h264 -profile:v main -pix_fmt yuv420p "
+            . " {$videoEncoder} -profile:v main -pix_fmt yuv420p "
             . " -f hls {$outputFile}";
 
         return $command;
