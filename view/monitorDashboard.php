@@ -293,10 +293,19 @@ $settings = [
         </section>
     </div>
 
+    <?php
+    // The dashboard counts all watched errors before limiting the table to 30 jobs.
+    $failedCount = intval($stats['errors'] ?? 0);
+    ?>
     <section class="panel panel-default version-card monitor-jobs">
         <div class="version-card-heading">
-            <h3><i class="fas fa-binoculars" aria-hidden="true"></i> <?php echo $esc($tr('Jobs being watched')); ?></h3>
+            <h3 id="monitorJobsHeading" tabindex="-1"><i class="fas fa-binoculars" aria-hidden="true"></i> <?php echo $esc($tr('Jobs being watched')); ?></h3>
             <span class="version-pill text-muted"><?php echo $esc(sprintf($tr('%d jobs'), $monitor['jobsTotal'])); ?></span>
+            <?php if ($failedCount > 0) { ?>
+                <button type="button" class="btn btn-warning btn-sm monitor-retry-all" id="monitorRetryAll" data-count="<?php echo $failedCount; ?>">
+                    <i class="fas fa-redo-alt" aria-hidden="true"></i> <?php echo $esc($tr('Retry all failed')); ?>
+                </button>
+            <?php } ?>
         </div>
         <?php if (empty($monitor['jobs'])) { ?>
             <div class="monitor-empty text-muted">
