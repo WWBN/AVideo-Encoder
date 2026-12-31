@@ -668,7 +668,44 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                     fixing: 'fas fa-circle-notch fa-spin'
                 };
 
+                var originalTitle = (typeof document !== 'undefined' && document.title) || '';
+                var queueProgressById = {};
+                var queueWasWorking = false;
+
+                // Shows the average progress, a done mark or the normal title in the browser tab.
+                function updateTabTitle(queueList) {
+                    var list = Array.isArray(queueList) ? queueList : [];
+                    var activeStatuses = ['encoding', 'downloading', 'downloaded', 'queue'];
+                    var sum = 0;
+                    var active = 0;
+                    var done = 0;
+                    list.forEach(function(item) {
+                        var status = String(item.status || '').toLowerCase();
+                        if (status === 'done') {
+                            done++;
+                        }
+                        if (activeStatuses.indexOf(status) === -1) {
+                            return;
+                        }
+                        var value = parseFloat(typeof item.progress !== 'undefined' ? item.progress : queueProgressById[item.id]);
+                        sum += isNaN(value) ? 0 : Math.min(100, Math.max(0, value));
+                        active++;
+                    });
+                    if (active > 0) {
+                        queueWasWorking = true;
+                        document.title = Math.round(sum / active) + '% \u00b7 ' + originalTitle;
+                    } else if (done > 0 && queueWasWorking) {
+                        document.title = '\u2714 ' + queueSummaryLabels.done + ' \u00b7 ' + originalTitle;
+                    } else {
+                        if (!list.length) {
+                            queueWasWorking = false;
+                        }
+                        document.title = originalTitle;
+                    }
+                }
+
                 function updateQueueSummary(queueList) {
+                    updateTabTitle(queueList);
                     var counts = {};
                     (queueList || []).forEach(function(item) {
                         var status = (item.status || '').toLowerCase();
@@ -989,6 +1026,19 @@ $safeRequestPass = htmlspecialchars((string) @$_REQUEST['pass'], ENT_QUOTES, 'UT
                             //withCredentials: true
                         },
                         success: function(response) {
+                            queueProgressById = {};
+                            (response.encoding || []).forEach(function(job, index) {
+                                var stat = (response.encoding_status || [])[index];
+                                if (stat && stat.progress) {
+                                    queueProgressById[job.id] = stat.progress;
+                                }
+                            });
+                            (response.downloading || []).forEach(function(job, index) {
+                                var stat = (response.download_status || [])[index];
+                                if (stat && stat.progress) {
+                                    queueProgressById[job.id] = stat.progress;
+                                }
+                            });
                             updateQueueSummary(response.queue_list);
                             // A finished job can leave the active list between two polls.
                             const visibleCards = new Set(response.queue_list.map(function(item) {
