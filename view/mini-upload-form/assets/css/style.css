@@ -23,15 +23,21 @@
     background-color: #2E3134;
     padding: 40px 50px;
     margin-bottom: 30px;
-    border: 20px solid rgba(0, 0, 0, 0);
     border-radius: 3px;
     border-image: url('../img/border-image.png') 25 repeat;
+    border: 2px dashed #929ba3;
     text-align: center;
     text-transform: uppercase;
 
     font-size:16px;
     font-weight:bold;
     color:#7f858a;
+}
+
+#drop:hover{
+    border-color: #c5d3dc;
+    background-color: #383d42;
+    color: #b4bbc1;
 }
 
 #drop a{
