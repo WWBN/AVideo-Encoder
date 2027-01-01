@@ -366,6 +366,7 @@ body {
     flex: 0 0 auto;
     margin-left: 10px;
     font-weight: 700;
+    font-variant-numeric: tabular-nums;
     color: #000;
     text-shadow: 0px 0px 5px #FFF;
     white-space: nowrap;
@@ -1117,6 +1118,7 @@ body {
 
 .queue-item-meta .meta-value {
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
 }
 
 .rendition-chips {
