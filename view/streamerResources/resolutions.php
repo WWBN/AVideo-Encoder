@@ -105,6 +105,17 @@ if (!empty($advancedCustom->showOnlyEncoderAutomaticResolutions)) {
 <?php
 }
 ?>
+<style>
+    label#webm {
+        display: block;
+        box-sizing: border-box;
+        min-height: 44px;
+        padding: 10px 12px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        cursor: pointer;
+    }
+</style>
 <script src="<?php echo htmlspecialchars($global['webSiteRootURL'], ENT_QUOTES, 'UTF-8'); ?>view/js/qualityPresets.js?<?php echo (int) filectime(__DIR__ . '/../js/qualityPresets.js'); ?>"></script>
 <script>
 // Restore before the quality preset reads the initial checkbox selection.
