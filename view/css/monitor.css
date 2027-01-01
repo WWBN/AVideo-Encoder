@@ -89,6 +89,7 @@
 }
 
 .monitor-kpi {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -97,6 +98,23 @@
     margin: 0;
     border-radius: var(--version-radius, 22px);
     box-shadow: none;
+}
+
+.monitor-kpi-edge,
+.monitor-kpi > .monitor-kpi-value.text-danger::before {
+    position: absolute;
+    inset: -1px;
+    border-top: 3px solid currentColor;
+    border-radius: var(--version-radius, 22px);
+    pointer-events: none;
+}
+
+.monitor-kpi > .monitor-kpi-value.text-danger::before {
+    content: "";
+}
+
+.monitor-kpi-waiting:has(> .monitor-kpi-value.text-danger) > .monitor-kpi-edge {
+    display: none;
 }
 
 .monitor-kpi p {
