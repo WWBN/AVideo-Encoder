@@ -446,8 +446,9 @@ $settings = [
                                             <small class="text-info monitor-retry"><i class="fas fa-redo-alt" aria-hidden="true"></i> <?php echo $esc(sprintf($tr('Retrying automatically (%d/%d)'), $job['retry_count'], Encoder::MAX_AUTO_RETRIES)); ?></small>
                                         <?php } ?>
                                     <?php } ?>
-                                    <?php if (!empty($job['dead_since'])) { ?>
+                                    <?php if ($jobGroup($job) === 'stalled') { ?>
                                         <small class="text-danger monitor-stall"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> <?php echo $esc($tr('Worker process not found')); ?></small>
+                                        <button type="button" class="btn btn-xs btn-warning monitor-requeue" id="monitor-requeue-<?php echo $jobId; ?>" data-id="<?php echo $jobId; ?>" aria-label="<?php echo $esc(sprintf($tr('Requeue job %d'), $jobId)); ?>"><i class="fas fa-redo-alt" aria-hidden="true"></i> <?php echo $esc($tr('Requeue')); ?></button>
                                     <?php } ?>
                                 </td>
                                 <td><span class="monitor-duration-label"><?php echo $esc($tr('In this state')); ?> </span><?php echo $esc($duration($job['minutes'])); ?></td>

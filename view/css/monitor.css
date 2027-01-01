@@ -434,6 +434,31 @@
     font-variant-numeric: tabular-nums;
 }
 
+.monitor-table .monitor-requeue {
+    display: inline-block;
+    margin-top: 6px;
+    white-space: normal;
+}
+
+.monitor-table .monitor-requeue:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
+
+.monitor-table .monitor-requeue:focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+    .monitor-table .monitor-requeue {
+        display: block;
+        max-width: 100%;
+        min-height: 36px;
+        overflow-wrap: anywhere;
+    }
+}
+
 .monitor-command {
     margin: 14px 0;
 }

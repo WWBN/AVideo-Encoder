@@ -26,6 +26,9 @@ $(function () {
     var retrySuccess = <?php echo json_encode(__('%d job(s) requeued', true), JSON_HEX_TAG); ?>;
     var retryFailed = <?php echo json_encode(__('Could not retry failed jobs. Refresh the page and try again.', true), JSON_HEX_TAG); ?>;
     var retrying = false;
+    var requeueURL = <?php echo json_encode($global['webSiteRootURL'] . 'view/monitorRequeue.json.php?' . getPHPSessionIDURL(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+    var requeueDone = <?php echo json_encode(__('Job requeued', true), JSON_HEX_TAG); ?>;
+    var requeueFailed = <?php echo json_encode(__('Could not requeue the job. Refresh the page and try again.', true), JSON_HEX_TAG); ?>;
     var monitorFilter = 'all';
     var monitorReason = 'all';
 
@@ -112,7 +115,8 @@ $(function () {
         if (loading || retrying) { return; }
         loading = true;
         var retryFocused = document.activeElement === document.getElementById('monitorRetryAll');
-        $('#monitorRetryAll').prop('disabled', true);
+        var requeueFocus = document.activeElement.matches('#monitor .monitor-requeue') ? document.activeElement.id : '';
+        $('#monitorRetryAll, #monitor .monitor-requeue').prop('disabled', true);
         $('#encoderMonitorRefresh').prop('disabled', true).find('i').addClass('fa-spin');
         return $.ajax({url: url, dataType: 'html', cache: false, timeout: 30000}).done(function (html) {
             var focused = document.activeElement;
@@ -142,8 +146,11 @@ $(function () {
             if (manual) { window.avideoToastError?.(failedText); }
         }).always(function () {
             loading = false;
-            $('#monitorRetryAll').prop('disabled', false).removeAttr('aria-busy');
+            $('#monitorRetryAll, #monitor .monitor-requeue').prop('disabled', false).removeAttr('aria-busy');
             $('#encoderMonitorRefresh').prop('disabled', false).find('i').removeClass('fa-spin');
+            if (requeueFocus && isOpen() && document.activeElement === document.body) {
+                (document.getElementById(requeueFocus) || document.getElementById('monitorJobsHeading') || document.getElementById('monitor')).focus({preventScroll: true});
+            }
             if (retryFocused && isOpen() && document.activeElement === document.body) {
                 (document.getElementById('monitorRetryAll') || document.getElementById('monitorJobsHeading') || document.getElementById('monitor')).focus();
             }
@@ -250,6 +257,43 @@ $(function () {
         } else if (typeof copyToClipboard === 'function') {
             copyToClipboard(text);
         }
+    });
+    $(document).on('click', '#monitor .monitor-requeue', function () {
+        var button = this;
+        var id = Number(button.dataset.id);
+        if (loading || retrying || button.disabled || !Number.isSafeInteger(id) || id < 1) { return; }
+        var hadFocus = document.activeElement === button;
+        var controls = $('#encoderMonitorRefresh, #monitorRetryAll, #monitor .monitor-requeue');
+        retrying = true;
+        controls.prop('disabled', true);
+        $('#monitorRetryStatus').text('');
+        function restoreFocus(target) {
+            if (hadFocus && isOpen() && document.activeElement === document.body) {
+                (target || document.getElementById('monitor')).focus();
+            }
+        }
+        function failed(xhr) {
+            retrying = false;
+            controls.prop('disabled', false);
+            restoreFocus(button);
+            retryNotice(xhr?.responseJSON?.msg || requeueFailed, true);
+        }
+        $.ajax({url: requeueURL, type: 'POST', dataType: 'json', timeout: 15000,
+            data: {id: id, csrfToken: dismissToken}
+        }).done(function (response) {
+            if (!response || response.error !== false) {
+                failed();
+                return;
+            }
+            retrying = false;
+            refresh(false).done(function () {
+                restoreFocus(document.getElementById('monitorJobsHeading'));
+                retryNotice(requeueDone, false);
+            }).fail(function () {
+                restoreFocus(button);
+                retryNotice(requeueDone + '. ' + failedText, true);
+            });
+        }).fail(failed);
     });
     setInterval(function () {
         if (isOpen() && !document.hidden) { refresh(false); }
