@@ -142,6 +142,17 @@
     font-size: 12px;
 }
 
+.monitor-kpi-waiting .monitor-maintenance {
+    align-self: stretch;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--monitor-line);
+    font-size: 13px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
 .monitor-kpi .version-pill {
     margin-top: 10px;
 }
@@ -521,4 +532,8 @@
     .monitor-strip > div:nth-child(3) { border-left: 0; }
     .monitor-strip > div:nth-child(n + 3) { border-top: 1px solid; border-color: inherit; }
     .monitor-settings { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 520px) {
+    .monitor-kpi-waiting { grid-column: 1 / -1; }
 }

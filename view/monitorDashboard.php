@@ -28,6 +28,10 @@ try {
 $cfg = $monitor['config'];
 $stats = $monitor['stats'];
 $report = $monitor['report'];
+// Missing monitor tables leave both counters at their initial zero values.
+$queueStatsAvailable = ($report['tablesMissing'] ?? true) === false
+    && is_int($stats['waiting'] ?? null) && $stats['waiting'] >= 0
+    && is_int($stats['processing'] ?? null) && $stats['processing'] >= 0;
 $summary = is_array($report['summary']) ? $report['summary'] : null;
 $age = $report['heartbeatAge'];
 
@@ -211,16 +215,30 @@ $settings = [
         <section class="panel panel-default monitor-kpi monitor-kpi-waiting">
             <span class="monitor-kpi-edge text-warning" aria-hidden="true"></span>
             <p class="version-eyebrow text-muted"><i class="fas fa-hourglass-half" aria-hidden="true"></i> <?php echo $esc($tr('Waiting')); ?></p>
-            <p class="monitor-kpi-value <?php echo $stalled ? 'text-danger' : ''; ?>"><?php echo intval($stats['waiting']); ?></p>
+            <p class="monitor-kpi-value <?php echo $stalled ? 'text-danger' : ''; ?>"><?php echo $queueStatsAvailable ? intval($stats['waiting']) : '&ndash;'; ?></p>
             <p class="monitor-kpi-note text-muted">
-                <?php echo $esc($stats['waiting'] ? sprintf($tr('Oldest for %s'), $duration($stats['oldestWaitingMinutes'])) : $tr('Nothing in the queue')); ?>
+                <?php echo $esc(!$queueStatsAvailable ? $tr('Unavailable') : ($stats['waiting'] ? sprintf($tr('Oldest for %s'), $duration($stats['oldestWaitingMinutes'])) : $tr('Nothing in the queue'))); ?>
             </p>
+            <?php if ($queueStatsAvailable) { ?>
+                <div class="monitor-maintenance">
+                    <?php if ($stats['processing'] > 0) { ?>
+                        <strong class="text-info"><?php echo $esc($tr('Processing in progress')); ?></strong>
+                        <p><?php echo $esc(sprintf($tr('%d processing, %d waiting'), intval($stats['processing']), intval($stats['waiting']))); ?></p>
+                    <?php } elseif ($stats['waiting'] > 0) { ?>
+                        <strong class="text-warning"><?php echo $esc($tr('Jobs waiting to start')); ?></strong>
+                        <p><?php echo $esc(sprintf($tr('%d waiting. Jobs may start automatically.'), intval($stats['waiting']))); ?></p>
+                    <?php } else { ?>
+                        <strong class="text-success"><?php echo $esc($tr('Queue idle')); ?></strong>
+                        <p><?php echo $esc($tr('New uploads can start jobs.')); ?></p>
+                    <?php } ?>
+                </div>
+            <?php } ?>
             <?php if ($stalled) { ?><span class="version-pill text-danger monitor-stall"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> <?php echo $esc($tr('Queue stalled')); ?></span><?php } ?>
         </section>
         <section class="panel panel-default monitor-kpi monitor-kpi-processing">
             <span class="monitor-kpi-edge text-info" aria-hidden="true"></span>
             <p class="version-eyebrow text-muted"><i class="fas fa-cog" aria-hidden="true"></i> <?php echo $esc($tr('Processing')); ?></p>
-            <p class="monitor-kpi-value"><?php echo intval($stats['processing']); ?></p>
+            <p class="monitor-kpi-value"><?php echo $queueStatsAvailable ? intval($stats['processing']) : '&ndash;'; ?></p>
             <p class="monitor-kpi-note text-muted"><?php echo $esc($tr('Downloading, encoding or transferring')); ?></p>
         </section>
         <section class="panel panel-default monitor-kpi">
