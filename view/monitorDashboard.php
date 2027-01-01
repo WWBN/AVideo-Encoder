@@ -263,6 +263,15 @@ $settings = [
         </section>
     </div>
 
+    <?php
+    try {
+        require_once __DIR__ . '/monitorEnvironment.php';
+        monitorEnvironmentRender();
+    } catch (\Throwable $th) {
+        error_log('monitorDashboard: could not render the Environment card');
+    }
+    ?>
+
     <div class="version-cards">
         <section class="panel panel-default version-card">
             <div class="version-card-heading">
