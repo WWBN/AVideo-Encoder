@@ -831,6 +831,57 @@ body {
     text-align: center;
 }
 
+.quality-preset {
+    margin-bottom: 14px;
+}
+
+.quality-preset label {
+    display: block;
+}
+
+.encoder-upload-panel .panel-heading > .quality-preset {
+    max-width: 340px;
+    margin: 0 auto 14px;
+    text-align: left;
+}
+
+.quality-preset select.form-control {
+    display: block;
+    width: 100%;
+    max-width: 340px;
+    min-height: 44px;
+}
+
+.quality-preset select:focus {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
+.quality-preset p {
+    margin: 6px 0 0;
+    font-size: 13px;
+}
+
+@media (max-width: 575px) {
+    .quality-preset select.form-control {
+        max-width: none;
+        font-size: 16px;
+    }
+
+    .quality-preset:not([hidden]) ~ .checkbox-inline {
+        display: block;
+        margin-left: 0;
+        min-height: 44px;
+        padding-top: 10px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .quality-preset select.form-control {
+        transition: none;
+    }
+}
+
 .upload-preferences {
     display: flex;
     align-items: stretch;

@@ -1,9 +1,33 @@
 <?php
-if (empty($advancedCustom->showOnlyEncoderAutomaticResolutions)) {
+if (!empty($advancedCustom->showOnlyEncoderAutomaticResolutions)) {
+?>
+    <div class="quality-preset" hidden>
+        <label for="qualityPreset"><?php echo htmlspecialchars(__('Quality preset'), ENT_QUOTES, 'UTF-8'); ?></label>
+        <select id="qualityPreset" class="form-control" aria-describedby="qualityPresetDesc" data-automatic="1">
+            <option value="custom" data-description="<?php echo htmlspecialchars(__('Choose a format below.'), ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(__('Custom'), ENT_QUOTES, 'UTF-8'); ?></option>
+            <option value="recommended" data-targets="inputAutoHLS" data-description="<?php echo htmlspecialchars(__('HLS adapts playback to the viewer’s connection.'), ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(__('Recommended'), ENT_QUOTES, 'UTF-8'); ?></option>
+            <option value="mp4" data-targets="inputAutoMP4" data-description="<?php echo htmlspecialchars(__('MP4 uses the resolutions configured for this site.'), ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(__('MP4 video'), ENT_QUOTES, 'UTF-8'); ?></option>
+            <option value="webm" data-targets="inputAutoWebm" data-description="<?php echo htmlspecialchars(__('Create a WebM video at the available resolutions.'), ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(__('WebM video'), ENT_QUOTES, 'UTF-8'); ?></option>
+            <option value="audio" data-targets="inputAutoAudio" data-description="<?php echo htmlspecialchars(__('Keep the audio without the video.'), ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(__('Audio only'), ENT_QUOTES, 'UTF-8'); ?></option>
+        </select>
+        <p id="qualityPresetDesc" class="text-muted" aria-live="polite"></p>
+    </div>
+<?php
+} else {
 ?>
     <div class="panel panel-default">
         <div class="panel-heading"><i class="fas fa-desktop"></i> <?php echo __('Resolutions'); ?></div>
         <div class="panel-body">
+            <div class="quality-preset">
+                <label for="qualityPreset"><?php echo htmlspecialchars(__('Quality preset'), ENT_QUOTES, 'UTF-8'); ?></label>
+                <select id="qualityPreset" class="form-control" aria-describedby="qualityPresetDesc">
+                    <option value="custom" data-description="<?php echo htmlspecialchars(__('Choose the format and resolutions below.'), ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(__('Custom'), ENT_QUOTES, 'UTF-8'); ?></option>
+                    <option value="recommended" data-targets="inputHLS" data-description="<?php echo htmlspecialchars(__('HLS adapts playback to the viewer’s connection.'), ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(__('Recommended'), ENT_QUOTES, 'UTF-8'); ?></option>
+                    <option value="smaller" data-targets="inputLow inputSD" data-description="<?php echo htmlspecialchars(__('MP4 at lower resolutions uses less storage.'), ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(__('Smaller files'), ENT_QUOTES, 'UTF-8'); ?></option>
+                    <option value="best" data-targets="inputHD" data-description="<?php echo htmlspecialchars(__('MP4 in HD preserves more detail.'), ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(__('Best quality'), ENT_QUOTES, 'UTF-8'); ?></option>
+                </select>
+                <p id="qualityPresetDesc" class="text-muted" aria-live="polite"></p>
+            </div>
             <?php
             if (empty($advancedCustom->doNotShowEncoderHLS)) {
             ?>
@@ -81,3 +105,4 @@ if (empty($advancedCustom->showOnlyEncoderAutomaticResolutions)) {
 <?php
 }
 ?>
+<script src="<?php echo htmlspecialchars($global['webSiteRootURL'], ENT_QUOTES, 'UTF-8'); ?>view/js/qualityPresets.js?<?php echo (int) filectime(__DIR__ . '/../js/qualityPresets.js'); ?>"></script>
