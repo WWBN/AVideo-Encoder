@@ -208,7 +208,8 @@ $settings = [
     </section>
 
     <div class="monitor-kpis">
-        <section class="panel panel-default monitor-kpi">
+        <section class="panel panel-default monitor-kpi monitor-kpi-waiting">
+            <span class="monitor-kpi-edge text-warning" aria-hidden="true"></span>
             <p class="version-eyebrow text-muted"><i class="fas fa-hourglass-half" aria-hidden="true"></i> <?php echo $esc($tr('Waiting')); ?></p>
             <p class="monitor-kpi-value <?php echo $stalled ? 'text-danger' : ''; ?>"><?php echo intval($stats['waiting']); ?></p>
             <p class="monitor-kpi-note text-muted">
@@ -216,7 +217,8 @@ $settings = [
             </p>
             <?php if ($stalled) { ?><span class="version-pill text-danger monitor-stall"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> <?php echo $esc($tr('Queue stalled')); ?></span><?php } ?>
         </section>
-        <section class="panel panel-default monitor-kpi">
+        <section class="panel panel-default monitor-kpi monitor-kpi-processing">
+            <span class="monitor-kpi-edge text-info" aria-hidden="true"></span>
             <p class="version-eyebrow text-muted"><i class="fas fa-cog" aria-hidden="true"></i> <?php echo $esc($tr('Processing')); ?></p>
             <p class="monitor-kpi-value"><?php echo intval($stats['processing']); ?></p>
             <p class="monitor-kpi-note text-muted"><?php echo $esc($tr('Downloading, encoding or transferring')); ?></p>
