@@ -503,6 +503,23 @@ body {
 .queue-item.queue-item-status-done { border-left-color: #5cb85c; }
 .queue-item.queue-item-status-error { border-left-color: #d9534f; }
 
+.queue-item .encoder-stalled-badge {
+    display: inline-block;
+    margin: 8px 0 4px;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.4;
+}
+
+.queue-item .encoder-stalled-line {
+    display: block;
+    margin-bottom: 8px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+}
+
 .queue-item .queue-retry {
     display: none;
     margin-left: 8px;
