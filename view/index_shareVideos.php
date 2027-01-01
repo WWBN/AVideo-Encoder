@@ -31,7 +31,7 @@
                 <li role="presentation">
                     <a data-toggle="tab" href="#download" role="tab" aria-controls="download">
                         <i class="fas fa-cloud-download-alt" aria-hidden="true"></i>
-                        <span class="encoder-tab-label"><?php echo __('Import Video'); ?></span>
+                        <span class="encoder-tab-label" id="importVideoLabel"><?php echo __('Import Video'); ?></span>
                     </a>
                 </li>
                 <?php
@@ -70,7 +70,7 @@
                     <form id="downloadForm" onsubmit="">
                         <div class="form-group">
                             <div class="input-group">
-                                <input type="url" class="form-control" id="inputVideoURL" placeholder="http://..." />
+                                <input type="url" class="form-control" id="inputVideoURL" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" aria-labelledby="importVideoLabel" placeholder="http://..." />
                                 <span class="input-group-btn">
                                     <button class="btn btn-primary" type="submit">
                                         <i class="fas fa-check" aria-hidden="true"></i> <?php echo __('Share'); ?>
