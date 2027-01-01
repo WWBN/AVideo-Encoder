@@ -156,6 +156,7 @@ body {
 }
 
 .radio-tile-group .input-container .radio-tile {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -195,6 +196,19 @@ body {
     background-color: #079ad9;
     box-shadow: 0 4px 12px rgba(0, 0, 0, .14);
     transform: translateY(-1px);
+}
+
+.radio-tile-group .input-container .radio-button:checked + .radio-tile::after {
+    content: '\f00c';
+    position: absolute;
+    top: 4px;
+    right: 5px;
+    color: #fff;
+    font-family: "Font Awesome 6 Free", "Font Awesome 5 Free", FontAwesome;
+    font-weight: 900;
+    font-size: 11px;
+    line-height: 1;
+    pointer-events: none;
 }
 
 .radio-tile-group .input-container .radio-button:checked + .radio-tile i,
