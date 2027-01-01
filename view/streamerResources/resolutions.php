@@ -48,13 +48,13 @@ if (empty($advancedCustom->showOnlyEncoderAutomaticResolutions)) {
         <div class="panel-heading"><i class="fas fa-cogs"></i> <?php echo __('Advanced'); ?></div>
         <div class="panel-body">
             <?php if (empty($advancedCustom->doNotShowExtractAudio)) { ?>
-                <label>
+                <label class="upload-preference">
                     <input type="checkbox" id="inputAudioOnly" />
                     <span class="glyphicon glyphicon-headphones"></span> <?php echo __('Extract Audio'); ?>
-                </label><br>
+                </label>
             <?php } ?>
             <?php if (empty($advancedCustom->doNotShowCreateVideoSpectrum)) { ?>
-                <label style="display: none;" id="spectrum">
+                <label class="upload-preference" style="display: none;" id="spectrum">
                     <input type="checkbox" id="inputAudioSpectrum" />
                     <span class="glyphicon glyphicon-equalizer"></span> <?php echo __('Create Video Spectrum'); ?>
                 </label>
