@@ -169,6 +169,65 @@
     margin-bottom: 20px;
 }
 
+.monitor-env {
+    min-width: 0;
+    padding: 16px 22px;
+    margin-bottom: 20px;
+    border-radius: var(--version-radius, 22px);
+    box-shadow: none;
+}
+
+.monitor-env h3 {
+    margin: 0 0 8px;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.monitor-env-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.monitor-env-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--monitor-line, rgba(128, 128, 128, .25));
+    overflow-wrap: anywhere;
+}
+
+.monitor-env-item:last-child {
+    border-bottom: 0;
+}
+
+.monitor-env-label {
+    font-weight: 600;
+}
+
+.monitor-env-status {
+    font-weight: 700;
+}
+
+.monitor-env-detail {
+    min-width: 0;
+}
+
+.monitor-env-fix {
+    flex: 0 0 100%;
+    margin: 0;
+    font-size: 13px;
+}
+
+@media (max-width: 767px) {
+    .monitor-env-item {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+
 .monitor-facts {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
