@@ -26,6 +26,11 @@
             'confirm' => function_exists('__') ? __('Cancel this waiting video?', true) : 'Cancel this waiting video?',
             'error' => function_exists('__') ? __('An error occurred', true) : 'An error occurred'
         ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+        window.encoderStalledLabels = <?php echo json_encode([
+            'stalled' => function_exists('__') ? __('Stalled', true) : 'Stalled',
+            'elapsed' => function_exists('__') ? __('No progress for %d min', true) : 'No progress for %d min'
+        ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+        window.encoderStalledConfig = {seconds: 300};
         window.encoderRetryLabels = <?php echo json_encode([
             'retry' => function_exists('__') ? __('Retry', true) : 'Retry',
             'waiting' => function_exists('__') ? __('Queued', true) : 'Queued',
@@ -34,6 +39,7 @@
         ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
     </script>
     <script src="<?php echo htmlspecialchars($global['webSiteRootURL'], ENT_QUOTES, 'UTF-8'); ?>view/js/queueRetry.js?cache=<?php echo is_file(__DIR__ . '/js/queueRetry.js') ? (int) filemtime(__DIR__ . '/js/queueRetry.js') : 0; ?>" type="text/javascript"></script>
+    <script src="<?php echo htmlspecialchars($global['webSiteRootURL'], ENT_QUOTES, 'UTF-8'); ?>view/js/queueStalled.js?cache=<?php echo is_file(__DIR__ . '/js/queueStalled.js') ? (int) filemtime(__DIR__ . '/js/queueStalled.js') : 0; ?>" type="text/javascript"></script>
     <script src="<?php echo htmlspecialchars($global['webSiteRootURL'], ENT_QUOTES, 'UTF-8'); ?>view/js/queueCancel.js?cache=<?php echo is_file(__DIR__ . '/js/queueCancel.js') ? (int) filemtime(__DIR__ . '/js/queueCancel.js') : 0; ?>" type="text/javascript"></script>
     <link href="<?php echo $global['webSiteRootURL']; ?>node_modules/bootstrap/dist/css/bootstrap.min.css" rel="stylesheet" type="text/css" />
     <script src="<?php echo $global['webSiteRootURL']; ?>node_modules/bootstrap/dist/js/bootstrap.min.js" type="text/javascript"></script>
