@@ -15,7 +15,7 @@ if (!empty($advancedCustom->showOnlyEncoderAutomaticResolutions)) {
 <?php
 } else {
 ?>
-    <div class="panel panel-default">
+    <div class="panel panel-default" id="resolutionPanel" data-audio-hint="<?php echo htmlspecialchars(__('Keep the audio without the video.', true), ENT_QUOTES, 'UTF-8'); ?>">
         <div class="panel-heading"><i class="fas fa-desktop"></i> <?php echo __('Resolutions'); ?></div>
         <div class="panel-body">
             <div class="quality-preset">
@@ -174,3 +174,4 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 }, true);
 </script>
+<script src="<?php echo htmlspecialchars($global['webSiteRootURL'], ENT_QUOTES, 'UTF-8'); ?>view/js/audioResolutionLock.js?<?php echo (int) filectime(__DIR__ . '/../js/audioResolutionLock.js'); ?>"></script>
