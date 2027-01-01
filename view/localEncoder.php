@@ -36,6 +36,10 @@ function localEncoderEscape($value) { return htmlspecialchars($value, ENT_QUOTES
     <title>Local Encoder</title>
     <link rel="stylesheet" href="<?php echo localEncoderEscape($global['webSiteRootURL'] . 'node_modules/bootstrap/dist/css/bootstrap.min.css'); ?>">
     <style>
+        .local-encoder-site {
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
         @media (max-width: 767px) {
             .local-encoder-actions > .btn {
                 display: block;
@@ -59,7 +63,7 @@ function localEncoderEscape($value) { return htmlspecialchars($value, ENT_QUOTES
         <div class="panel-body">
             <p data-status role="status" aria-live="polite"><?php echo __('Checking whether Local Encoder is running on this computer...'); ?></p>
             <p><?php echo __('Your current account will connect automatically. Review your video before adding it to the queue.'); ?></p>
-            <p><strong><?php echo localEncoderEscape($site); ?></strong></p>
+            <p class="local-encoder-site"><strong><?php echo localEncoderEscape($site); ?></strong></p>
             <p><a data-control class="hidden"><?php echo __('Open the running control page'); ?></a></p>
             <p class="local-encoder-actions">
                 <a data-open class="btn btn-primary btn-lg" href="<?php echo localEncoderEscape('avideo-local-encoder://open?site=' . rawurlencode($site)); ?>"><?php echo __('Open Local Encoder'); ?></a>
