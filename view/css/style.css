@@ -186,11 +186,31 @@ body {
     text-transform: uppercase;
 }
 
+.radio-tile-group .input-container .radio-button:hover + .radio-tile {
+    background-color: rgba(7, 154, 217, .12);
+    box-shadow: 0 3px 10px rgba(7, 154, 217, .2);
+}
+
+.radio-tile-group .input-container .radio-button:disabled:hover + .radio-tile,
+.radio-tile-group .input-container .radio-button:hover + .radio-tile-disabled {
+    background-color: transparent;
+    box-shadow: none;
+}
+
+.radio-tile-group .input-container .radio-button:disabled {
+    cursor: not-allowed;
+}
+
+.radio-tile-group .input-container .radio-button:has(+ .radio-tile-disabled) {
+    cursor: not-allowed;
+}
+
 .radio-tile-group .input-container .radio-button:focus + .radio-tile {
     outline: 2px solid currentColor;
     outline-offset: 2px;
 }
 
+.radio-tile-group .input-container .radio-button:disabled:checked + .radio-tile,
 .radio-tile-group .input-container .radio-button:checked + .radio-tile {
     color: #fff;
     background-color: #079ad9;
@@ -218,6 +238,7 @@ body {
 
 .radio-tile-group .input-container .radio-tile-disabled {
     position: relative;
+    cursor: not-allowed;
     border-color: #999;
     opacity: .65;
 }
