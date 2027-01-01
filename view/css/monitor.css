@@ -410,6 +410,13 @@
     white-space: nowrap;
 }
 
+.monitor-jobs .monitor-title:hover,
+.monitor-jobs .monitor-title:focus-within {
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+}
+
 .monitor-table .version-pill {
     margin-bottom: 2px;
 }
