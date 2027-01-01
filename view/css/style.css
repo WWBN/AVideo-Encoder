@@ -867,6 +867,17 @@ body {
     text-align: center;
 }
 
+#resolutionPanel.resolutions-locked {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+#resolutionPanel.resolutions-locked label,
+#resolutionPanel.resolutions-locked input,
+#resolutionPanel.resolutions-locked select {
+    pointer-events: none;
+}
+
 .quality-preset {
     margin-bottom: 14px;
 }
