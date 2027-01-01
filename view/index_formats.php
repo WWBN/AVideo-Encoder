@@ -33,13 +33,19 @@
         $countEncodeOptions++;
         $hlsDisabledReason = !empty($advancedCustom->encoderHLSDisabledReason) ? $advancedCustom->encoderHLSDisabledReason : __('HLS is currently unavailable.');
         ?>
+        <style>
+            #automaticOptions .hls-disabled-help:focus-visible {
+                outline: 3px solid #0072ce;
+                outline-offset: 2px;
+            }
+        </style>
         <div class="input-container <?php echo getCSSAnimationClassAndStyle('animate__flipInY', 'format', 0.2); ?>">
             <div class="radio-tile radio-tile-disabled">
                 <div class="icon fly-icon">
                     <i class="fas fa-stream" aria-hidden="true"></i>
                 </div>
                 <label class="radio-tile-label">HLS</label>
-                <span class="hls-disabled-help" data-toggle="tooltip" data-placement="top" title="<?php echo htmlspecialchars($hlsDisabledReason, ENT_QUOTES, 'UTF-8'); ?>">
+                <span class="hls-disabled-help" tabindex="0" data-toggle="tooltip" data-placement="top" title="<?php echo htmlspecialchars($hlsDisabledReason, ENT_QUOTES, 'UTF-8'); ?>">
                     <i class="fas fa-exclamation-circle"></i>
                 </span>
             </div>
