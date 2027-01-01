@@ -106,3 +106,71 @@ if (!empty($advancedCustom->showOnlyEncoderAutomaticResolutions)) {
 }
 ?>
 <script src="<?php echo htmlspecialchars($global['webSiteRootURL'], ENT_QUOTES, 'UTF-8'); ?>view/js/qualityPresets.js?<?php echo (int) filectime(__DIR__ . '/../js/qualityPresets.js'); ?>"></script>
+<script>
+// Restore before the quality preset reads the initial checkbox selection.
+document.addEventListener('DOMContentLoaded', function () {
+    const key = 'encoderResolutionChoice';
+    const boxes = {
+        hls: document.getElementById('inputHLS'),
+        low: document.getElementById('inputLow'),
+        sd: document.getElementById('inputSD'),
+        hd: document.getElementById('inputHD'),
+        audioOnly: document.getElementById('inputAudioOnly')
+    };
+    const names = Object.keys(boxes).filter(name => boxes[name]);
+    if (!names.length) {
+        return;
+    }
+
+    let restoreEvent;
+    function save(event) {
+        if (event && event === restoreEvent) {
+            return;
+        }
+        const choice = {};
+        names.forEach(name => { choice[name] = boxes[name].checked; });
+        try {
+            localStorage.setItem(key, JSON.stringify(choice));
+        } catch (error) {
+            // Storage may be disabled or full.
+        }
+    }
+
+    names.forEach(function (name) {
+        boxes[name].addEventListener('change', save);
+        boxes[name].addEventListener('click', function () {
+            setTimeout(save, 0);
+        });
+    });
+
+    let saved;
+    try {
+        saved = JSON.parse(localStorage.getItem(key));
+    } catch (error) {
+        return;
+    }
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved) ||
+        names.some(name => Object.prototype.hasOwnProperty.call(saved, name) && typeof saved[name] !== 'boolean')) {
+        return;
+    }
+
+    const mp4 = ['low', 'sd', 'hd'].filter(name => boxes[name]);
+    const hls = boxes.hls && saved.hls === true;
+    if (hls || mp4.some(name => saved[name] === true)) {
+        if (boxes.hls) {
+            boxes.hls.checked = hls;
+        }
+        mp4.forEach(name => { boxes[name].checked = !hls && saved[name] === true; });
+    }
+
+    const audio = boxes.audioOnly;
+    if (audio && typeof saved.audioOnly === 'boolean' && audio.checked !== saved.audioOnly) {
+        audio.checked = saved.audioOnly;
+        $(function () {
+            // Notify the uploader without saving this site's fallback resolutions.
+            restoreEvent = new Event('change', { bubbles: true });
+            audio.dispatchEvent(restoreEvent);
+        });
+    }
+}, true);
+</script>
