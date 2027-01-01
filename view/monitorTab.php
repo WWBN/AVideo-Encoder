@@ -120,7 +120,7 @@ $(function () {
         $('#encoderMonitorRefresh').prop('disabled', true).find('i').addClass('fa-spin');
         return $.ajax({url: url, dataType: 'html', cache: false, timeout: 30000}).done(function (html) {
             var focused = document.activeElement;
-            var focusId = focused.matches('.monitor-details-toggle, .monitor-details button, .monitor-details-text') ? focused.id : '';
+            var focusId = focused.matches('.monitor-details-toggle, .monitor-details button, .monitor-details-text, #monitorHistorySummary') ? focused.id : '';
             var tableScroll = $('.monitor-jobs .table-responsive').scrollTop();
             var logScroll = new Map();
             $('.monitor-details:not([hidden]) .monitor-details-text').each(function () {
@@ -128,7 +128,12 @@ $(function () {
             });
             var chipFocus = focused.matches('[data-monitor-filter]') ? focused.dataset.monitorFilter : '';
             var reasonFocus = focused.matches('[data-monitor-reason-filter]');
+            var historyOpen = document.querySelector('#monitor details.monitor-history')?.open;
             $('#encoderMonitorDashboard').replaceWith(html);
+            if (historyOpen) {
+                var historyPanel = document.querySelector('#monitor details.monitor-history');
+                if (historyPanel) { historyPanel.open = true; }
+            }
             applyMonitorFilter();
             if (isOpen() && (chipFocus || reasonFocus)) {
                 var target = reasonFocus ? document.querySelector('#monitor [data-monitor-reason-filter]')

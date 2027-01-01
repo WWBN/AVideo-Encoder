@@ -227,8 +227,65 @@
     border-bottom: 0;
 }
 
-.monitor-jobs {
+.monitor-jobs,
+.monitor-history {
     margin-bottom: 20px;
+}
+
+.monitor-history {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.monitor-history > summary {
+    display: list-item;
+    cursor: pointer;
+    font-size: 16px;
+    font-weight: 600;
+    padding: 6px 0;
+}
+
+.monitor-history > summary:focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 3px;
+}
+
+.monitor-history .table-responsive,
+.monitor-history > p {
+    margin: 12px 0 0;
+}
+
+.monitor-history .table-responsive {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.monitor-history .monitor-table small,
+.monitor-history .monitor-table .monitor-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.monitor-history-duration,
+.monitor-history-time {
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 600px) {
+    .monitor-history > summary {
+        min-height: 44px;
+        padding: 12px 0;
+    }
+    .monitor-history .monitor-table > tbody > tr > td {
+        min-width: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        border: 0;
+        padding-block: 5px;
+    }
+    .monitor-history .monitor-table > tbody > tr {
+        padding: 8px 0;
+    }
 }
 
 .monitor-jobs .version-card-heading {

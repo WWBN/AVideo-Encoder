@@ -7,6 +7,7 @@ if (!Login::isAdmin()) {
 require_once $global['systemRootPath'] . 'objects/EncoderMonitor.php';
 require_once $global['systemRootPath'] . 'objects/EncoderCron.php';
 require_once $global['systemRootPath'] . 'objects/Streamer.php';
+require_once __DIR__ . '/monitorHistory.php';
 
 $tr = function ($msg) {
     return __($msg, true); // escaped once, by $esc, on output
@@ -496,6 +497,44 @@ $settings = [
             <?php } ?>
         <?php } ?>
     </section>
+
+    <?php $history = monitorRecentHistory(); ?>
+    <details class="monitor-history panel panel-default version-card">
+        <summary id="monitorHistorySummary"><?php echo $esc($tr('Recent history')); ?></summary>
+        <?php if (empty($history)) { ?>
+            <p class="text-muted"><?php echo $esc($tr('No finished jobs to show.')); ?></p>
+        <?php } else { ?>
+            <div class="table-responsive">
+                <table class="table table-hover monitor-table" aria-labelledby="monitorHistorySummary">
+                    <thead>
+                        <tr>
+                            <th scope="col"><?php echo $esc($tr('Video')); ?></th>
+                            <th scope="col"><?php echo $esc($tr('Result')); ?></th>
+                            <th scope="col"><?php echo $esc($tr('Duration')); ?></th>
+                            <th scope="col"><?php echo $esc($tr('Completed')); ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($history as $finished) {
+                            $failed = $finished['status'] === Encoder::STATUS_ERROR;
+                            $title = trim((string) $finished['title']);
+                            $site = trim((string) $finished['siteURL']);
+                            ?>
+                            <tr data-history-id="<?php echo intval($finished['id']); ?>">
+                                <td>
+                                    <span class="monitor-title"><?php echo $esc($title !== '' ? $title : $tr('Untitled')); ?></span>
+                                    <small class="text-muted">#<?php echo intval($finished['id']); ?> &middot; <?php echo $esc($site !== '' ? $site : $tr('Unavailable')); ?></small>
+                                </td>
+                                <td><span class="version-pill text-<?php echo $failed ? 'danger' : 'success'; ?>"><?php echo $esc($failed ? $tr('Failed') : $tr('Done')); ?></span></td>
+                                <td><span class="monitor-duration-label"><?php echo $esc($tr('Duration')); ?> </span><span class="monitor-history-duration"><?php echo $esc(monitorHistoryDuration($finished['seconds'])); ?></span></td>
+                                <td><span class="monitor-duration-label"><?php echo $esc($tr('Completed')); ?> </span><span class="monitor-history-time"><?php echo $esc($finished['modified'] ?: '-'); ?></span></td>
+                            </tr>
+                        <?php } ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php } ?>
+    </details>
 
     <details class="version-explanation" <?php echo $healthy ? '' : 'open'; ?>>
         <summary><i class="fas fa-terminal" aria-hidden="true"></i> <?php echo $esc($tr('Installation and troubleshooting')); ?></summary>
