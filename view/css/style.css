@@ -135,6 +135,25 @@ body {
     margin: 0 auto;
 }
 
+.format-hint {
+    display: block;
+    max-width: 340px;
+    margin: 10px auto 0;
+    font-size: 14px;
+    line-height: 1.4;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.format-hint-warn {
+    display: block;
+    color: #754400;
+    background-color: #fff3cd;
+    padding: 2px 6px;
+    border-radius: var(--enc-radius-sm);
+}
+
 .radio-tile-group .input-container {
     position: relative;
     flex: 1 1 0;
