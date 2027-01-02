@@ -28,6 +28,7 @@ if (!empty($advancedCustom->showOnlyEncoderAutomaticResolutions)) {
                 </select>
                 <p id="qualityPresetDesc" class="text-muted" aria-live="polite"></p>
             </div>
+            <div class="upload-preferences">
             <?php
             if (empty($advancedCustom->doNotShowEncoderHLS)) {
             ?>
@@ -66,6 +67,7 @@ if (!empty($advancedCustom->showOnlyEncoderAutomaticResolutions)) {
             <?php
             }
             ?>
+            </div>
         </div>
     </div>
     <div class="panel panel-default">
