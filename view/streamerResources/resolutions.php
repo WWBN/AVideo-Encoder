@@ -104,7 +104,41 @@ if (!empty($advancedCustom->showOnlyEncoderAutomaticResolutions)) {
     </div>
 <?php
 }
+// Use the same completed-job history and visibility as view/status.php in both layouts.
+$uploadAverageSeconds = 0;
+if (Login::canUpload() && isset($global['mysqli'])) {
+    $uploadStreamerId = (int) Login::getStreamerId();
+    $uploadAllStreamers = Login::isAdmin();
+    if ($uploadAllStreamers || $uploadStreamerId > 0) {
+        $uploadScope = $uploadAllStreamers ? '' : ' AND streamers_id = ' . $uploadStreamerId;
+        try {
+            require_once __DIR__ . '/../../objects/Encoder.php';
+            $uploadHistory = $global['mysqli']->query(
+                'SELECT AVG(seconds) AS average_seconds FROM ('
+                . 'SELECT TIMESTAMPDIFF(SECOND, created, modified) AS seconds FROM ' . Encoder::getTableName()
+                . " WHERE status = 'done'" . $uploadScope
+                . ' AND TIMESTAMPDIFF(SECOND, created, modified) BETWEEN 1 AND 604800'
+                . ' ORDER BY modified DESC, id DESC LIMIT 10) AS recent_jobs'
+            );
+            if ($uploadHistory) {
+                $uploadAverageSeconds = (int) round((float) ($uploadHistory->fetch_assoc()['average_seconds'] ?? 0));
+                $uploadHistory->free();
+            }
+        } catch (Throwable $error) {
+            // Uploading remains available without timing history.
+        }
+    }
+}
+if ($uploadAverageSeconds > 0) {
 ?>
+    <p id="uploadTimingReference" class="help-block small" aria-live="polite" aria-atomic="true" hidden
+       style="white-space: normal; overflow-wrap: anywhere;"
+       data-average="<?php echo json_encode($uploadAverageSeconds); ?>"
+       data-message="<?php echo htmlspecialchars(__('Your video: %1$s. Recent jobs across all qualities took about %2$s on average, including queue time. This is not a prediction for your video.', true), ENT_QUOTES, 'UTF-8'); ?>"
+       data-seconds="<?php echo htmlspecialchars(__('%s sec', true), ENT_QUOTES, 'UTF-8'); ?>"
+       data-minutes="<?php echo htmlspecialchars(__('%s min', true), ENT_QUOTES, 'UTF-8'); ?>"
+       data-hours="<?php echo htmlspecialchars(__('%s hr', true), ENT_QUOTES, 'UTF-8'); ?>"></p>
+<?php } ?>
 <style>
     label#webm {
         display: block;
@@ -186,3 +220,144 @@ document.addEventListener('DOMContentLoaded', function () {
 }, true);
 </script>
 <script src="<?php echo htmlspecialchars($global['webSiteRootURL'], ENT_QUOTES, 'UTF-8'); ?>view/js/audioResolutionLock.js?<?php echo (int) filectime(__DIR__ . '/../js/audioResolutionLock.js'); ?>"></script>
+<?php if (!empty($uploadAverageSeconds)) { ?>
+<script>
+(function initUploadTiming() {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initUploadTiming, { once: true });
+        return;
+    }
+    const reference = document.getElementById('uploadTimingReference');
+    const upload = document.getElementById('upload');
+    if (!reference || !upload || !window.URL || !URL.createObjectURL || !URL.revokeObjectURL) {
+        return;
+    }
+    const labels = reference.dataset;
+    const average = Number(labels.average);
+    if (!Number.isFinite(average) || average <= 0) {
+        return;
+    }
+    const panel = document.querySelector('#resolutionPanel .panel-body');
+    const formats = document.getElementById('automaticOptions');
+    if (panel) {
+        panel.appendChild(reference);
+    } else if (formats) {
+        (document.getElementById('formatHint') || formats).after(reference);
+    } else {
+        return;
+    }
+    const audio = document.getElementById('inputAudioOnly');
+    const autoAudio = document.getElementById('inputAutoAudio');
+    let pending = null;
+    let duration = 0;
+
+    function formatTime(seconds) {
+        const rounded = Math.max(1, Math.round(seconds));
+        if (rounded < 60) {
+            return labels.seconds.replace('%s', rounded);
+        }
+        const minutes = Math.round(rounded / 60);
+        if (minutes < 60) {
+            return labels.minutes.replace('%s', minutes);
+        }
+        const hours = labels.hours.replace('%s', Math.floor(minutes / 60));
+        return minutes % 60 ? hours + ' ' + labels.minutes.replace('%s', minutes % 60) : hours;
+    }
+
+    function render() {
+        reference.hidden = !duration || !upload.classList.contains('active') ||
+            !!(audio && audio.checked) || !!(autoAudio && autoAudio.checked);
+        reference.textContent = reference.hidden ? '' : labels.message
+            .replace('%1$s', () => formatTime(duration))
+            .replace('%2$s', () => formatTime(average));
+    }
+
+    function release() {
+        if (pending) {
+            pending.video.onloadedmetadata = pending.video.onerror = null;
+            pending.video.removeAttribute('src');
+            URL.revokeObjectURL(pending.url);
+            pending = null;
+        }
+    }
+
+    function clear() {
+        release();
+        duration = 0;
+        render();
+    }
+
+    function select(files) {
+        clear();
+        if (!files || files.length !== 1) {
+            return;
+        }
+        const file = files[0];
+        if (!file || !file.size || (file.type && !file.type.startsWith('video/'))) {
+            return;
+        }
+        const video = document.createElement('video');
+        video.preload = 'metadata';
+        try {
+            pending = { video, url: URL.createObjectURL(file) };
+            video.onloadedmetadata = function () {
+                if (!pending || pending.video !== video) {
+                    return;
+                }
+                if (video.videoWidth > 0 && video.videoHeight > 0 && Number.isFinite(video.duration) && video.duration > 0) {
+                    duration = video.duration;
+                }
+                release();
+                render();
+            };
+            video.onerror = function () {
+                if (pending && pending.video === video) {
+                    clear();
+                }
+            };
+            video.src = pending.url;
+        } catch (error) {
+            clear();
+        }
+    }
+
+    // The file uploader replaces its input after selection and can split a batch into individual adds.
+    upload.addEventListener('change', function (event) {
+        if (event.target.matches('input[type="file"]')) {
+            select(event.target.files);
+        }
+    }, true);
+    upload.addEventListener('cancel', clear, true);
+    upload.addEventListener('reset', clear, true);
+    upload.addEventListener('click', function (event) {
+        if (event.target.closest('.cancel, .delete, [type="reset"]')) {
+            clear();
+        }
+    }, true);
+    if (window.jQuery) {
+        // The automatic format header is shared with the import and bulk tabs.
+        window.jQuery('a[data-toggle="tab"][href="#upload"]').on('shown.bs.tab.uploadTiming hidden.bs.tab.uploadTiming', render);
+        window.jQuery(upload).on('fileuploaddrop.uploadTiming', function (event, data) {
+            select(data && data.files);
+        }).on('fileuploadfail.uploadTiming fileuploaddone.uploadTiming fileuploaddestroyed.uploadTiming', clear);
+    } else {
+        upload.addEventListener('drop', function (event) {
+            select(event.dataTransfer && event.dataTransfer.files);
+        });
+    }
+    if (audio) {
+        audio.addEventListener('change', render);
+    }
+    if (formats) {
+        formats.addEventListener('change', render);
+        const preset = document.getElementById('qualityPreset');
+        if (preset) {
+            preset.addEventListener('change', function () {
+                setTimeout(render, 0);
+            });
+        }
+    }
+    window.addEventListener('pagehide', clear);
+})();
+</script>
+<?php } ?>
