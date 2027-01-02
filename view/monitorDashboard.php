@@ -26,6 +26,9 @@ try {
     <?php
     return;
 }
+// The refresh endpoint closes the session before including this view.
+// Resolve the token before rendering any dashboard markup.
+$monitorCsvToken = !empty($monitor['jobs']) ? getEncoderAdminCSRFToken() : '';
 $cfg = $monitor['config'];
 $stats = $monitor['stats'];
 $report = $monitor['report'];
@@ -388,6 +391,12 @@ $settings = [
         <div class="version-card-heading">
             <h3 id="monitorJobsHeading" tabindex="-1"><i class="fas fa-binoculars" aria-hidden="true"></i> <?php echo $esc($tr('Jobs being watched')); ?></h3>
             <span class="version-pill text-muted"><?php echo $esc(sprintf($tr('%d jobs'), $monitor['jobsTotal'])); ?></span>
+            <?php if (!empty($monitor['jobs'])) { ?>
+                <form method="post" class="monitor-csv-form" action="<?php echo $esc($global['webSiteRootURL'] . 'view/monitorJobsCsv.php'); ?>">
+                    <input type="hidden" name="csrfToken" value="<?php echo $esc($monitorCsvToken); ?>">
+                    <button type="submit" id="monitorJobsCsv" class="btn btn-default btn-sm"><i class="fas fa-download" aria-hidden="true"></i> <?php echo $esc($tr('Download CSV')); ?></button>
+                </form>
+            <?php } ?>
             <?php if ($failedCount > 0) { ?>
                 <button type="button" class="btn btn-warning btn-sm monitor-retry-all" id="monitorRetryAll" data-count="<?php echo $failedCount; ?>">
                     <i class="fas fa-redo-alt" aria-hidden="true"></i> <?php echo $esc($tr('Retry all failed')); ?>
