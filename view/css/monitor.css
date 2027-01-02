@@ -26,6 +26,46 @@
     white-space: nowrap;
 }
 
+.monitor-health-link {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+    overflow-wrap: anywhere;
+}
+
+.monitor-health-link label {
+    margin: 0;
+}
+
+.monitor-health-link input {
+    flex: 1 1 220px;
+    min-width: 0;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.monitor-health-link small {
+    flex: 0 0 100%;
+}
+
+.monitor-health-link input:focus-visible,
+.monitor-health-link .btn:focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 2px;
+}
+
+@media (max-width: 520px) {
+    .monitor-health-link input,
+    .monitor-health-link .btn {
+        flex: 0 0 100%;
+        width: 100%;
+        min-height: 44px;
+        white-space: normal;
+    }
+    .monitor-health-link input { font-size: 16px; }
+}
+
 .monitor-error {
     margin: -8px 0 20px;
     overflow-wrap: anywhere;
