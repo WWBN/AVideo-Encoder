@@ -514,12 +514,18 @@ li.monitor-env-failed > .monitor-env-status::before {
     .monitor-summary dl { grid-template-columns: minmax(0, 1fr); }
 }
 
-.monitor-history {
+.monitor-activity {
+    margin-bottom: 20px;
+}
+
+.monitor-history,
+.monitor-activity {
     min-width: 0;
     max-width: 100%;
 }
 
-.monitor-history > summary {
+.monitor-history > summary,
+.monitor-activity > summary {
     display: list-item;
     cursor: pointer;
     font-size: 16px;
@@ -527,17 +533,21 @@ li.monitor-env-failed > .monitor-env-status::before {
     padding: 6px 0;
 }
 
-.monitor-history > summary:focus-visible {
+.monitor-history > summary:focus-visible,
+.monitor-activity > summary:focus-visible {
     outline: 3px solid currentColor;
     outline-offset: 3px;
 }
 
 .monitor-history .table-responsive,
-.monitor-history > p {
+.monitor-history > p,
+.monitor-activity .table-responsive,
+.monitor-activity > p {
     margin: 12px 0 0;
 }
 
-.monitor-history .table-responsive {
+.monitor-history .table-responsive,
+.monitor-activity .table-responsive {
     max-width: 100%;
     overflow-x: auto;
 }
@@ -549,12 +559,30 @@ li.monitor-env-failed > .monitor-env-status::before {
 }
 
 .monitor-history-duration,
-.monitor-history-time {
+.monitor-history-time,
+.monitor-activity-time {
     font-variant-numeric: tabular-nums;
 }
 
+.monitor-activity .monitor-table > tbody > tr > td {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 767px) {
+    .monitor-activity .monitor-table > tbody > tr {
+        padding: 8px 0;
+    }
+    .monitor-activity .monitor-table > tbody > tr > td {
+        border: 0;
+        padding-block: 5px;
+    }
+}
+
 @media (max-width: 600px) {
-    .monitor-history > summary {
+    .monitor-history > summary,
+    .monitor-activity > summary {
         min-height: 44px;
         padding: 12px 0;
     }
