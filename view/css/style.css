@@ -1024,6 +1024,15 @@ body {
         min-height: 44px;
         padding-top: 10px;
     }
+
+    #resolutionPanel .upload-preferences {
+        flex-wrap: wrap;
+    }
+
+    #resolutionPanel .upload-preferences > label.checkbox-inline {
+        flex: 1 1 calc(50% - 8px);
+        min-height: 46px;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1039,7 +1048,8 @@ body {
     margin-top: 4px;
 }
 
-.upload-preference {
+.upload-preference,
+#resolutionPanel .upload-preferences > .checkbox-inline {
     display: flex;
     flex: 1 1 0;
     align-items: center;
@@ -1055,6 +1065,19 @@ body {
     font-size: 13px;
     font-weight: 600;
     line-height: 1.25;
+}
+
+#resolutionPanel .upload-preferences > .checkbox-inline {
+    position: relative;
+    flex-basis: auto;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+#resolutionPanel .upload-preferences > .checkbox-inline input[type="checkbox"] {
+    position: static;
+    flex: 0 0 auto;
+    margin: 0;
 }
 
 .upload-preference input[type="checkbox"] {
@@ -1309,7 +1332,8 @@ body {
         font-size: 14px;
     }
 
-    .upload-preference {
+    .upload-preference,
+    #resolutionPanel .upload-preferences > .checkbox-inline {
         gap: 6px;
         padding: 7px;
         font-size: 12px;
