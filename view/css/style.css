@@ -552,6 +552,67 @@ body {
     display: inline-block;
 }
 
+#queueDelayBanner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    width: 100%;
+    margin: 12px 0;
+    padding: 8px 12px;
+    border: 1px solid #bd870e;
+    border-radius: var(--enc-radius-sm);
+    background: #fff3cd;
+    color: #624500;
+    font-size: 15px;
+    line-height: 1.5;
+    text-align: left;
+}
+
+#queueDelayBanner[hidden] {
+    display: none;
+}
+
+#queueDelayBanner[data-state="delayed"] {
+    border-color: #c4532c;
+    background: #ffebe2;
+    color: #842d12;
+}
+
+#queueDelayBanner span {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+#queueDelayBanner button {
+    flex: 0 0 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--enc-radius-sm);
+    background: transparent;
+    color: inherit;
+    font-size: 24px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+#queueDelayBanner button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+    #queueDelayBanner {
+        align-items: flex-start;
+        gap: 6px;
+        padding: 10px 8px 10px 12px;
+        font-size: 16px;
+    }
+}
+
 #queueNotifyToggle {
     margin-bottom: 12px;
     white-space: normal;
