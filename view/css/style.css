@@ -1198,6 +1198,40 @@ body {
     vertical-align: middle;
 }
 
+.sourceInfo {
+    margin: 4px 0 10px;
+    font-size: 13px;
+    line-height: 1.5;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+
+.sourceInfo:empty {
+    margin: 0;
+}
+
+#resolutionPanel .upload-preferences > .source-smaller,
+.availableResolutionsLabels > .estimate-resolution.source-smaller {
+    flex-wrap: wrap;
+    max-width: 100%;
+}
+
+#resolutionPanel .source-smaller > .source-hint,
+.availableResolutionsLabels > .estimate-resolution > .source-hint {
+    flex: 0 1 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding: 3px 5px;
+    border-radius: var(--enc-radius-sm);
+    background-color: #fff3cd;
+    color: #624500;
+    font-size: 12px;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
 .outputEstimate,
 #estimateResolutionHelp {
     flex: 0 0 100%;
@@ -1232,7 +1266,7 @@ body {
     outline-offset: 2px;
 }
 
-.availableResolutionsLabels > .estimate-resolution > .label,
+.availableResolutionsLabels > .estimate-resolution > .label:not(.source-hint),
 .availableResolutionsLabels > .label {
     justify-content: center;
     height: 24px;
