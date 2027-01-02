@@ -1,3 +1,8 @@
+<p id="sourceInfo" class="sourceInfo text-muted" role="status" aria-live="polite" aria-atomic="true"
+   data-source="<?php echo htmlspecialchars(__('Source', true), ENT_QUOTES, 'UTF-8'); ?>"
+   data-duration="<?php echo htmlspecialchars(__('Duration', true), ENT_QUOTES, 'UTF-8'); ?>"
+   data-larger="<?php echo htmlspecialchars(__('Larger than the source', true), ENT_QUOTES, 'UTF-8'); ?>"
+   data-error="<?php echo htmlspecialchars(__('Could not read this file', true), ENT_QUOTES, 'UTF-8'); ?>"></p>
 <?php
 if (!empty($advancedCustom->showOnlyEncoderAutomaticResolutions)) {
 ?>
@@ -42,7 +47,7 @@ if (!empty($advancedCustom->showOnlyEncoderAutomaticResolutions)) {
             if (empty($advancedCustom->doNotShowEncoderResolutionLow)) {
             ?>
                 <label class="checkbox-inline">
-                    <input type="checkbox" id="inputLow" <?php if (!empty($advancedCustom->doNotShowEncoderHLS)) echo 'checked="checked"'; ?> class="mp4Checkbox" onclick="if ($(this).is(':checked')) {
+                    <input type="checkbox" id="inputLow" data-source-height="360" <?php if (!empty($advancedCustom->doNotShowEncoderHLS)) echo 'checked="checked"'; ?> class="mp4Checkbox" onclick="if ($(this).is(':checked')) {
                                                     $('#inputHLS').prop('checked', false);
                                                 }" /> <?php echo __('Low'); ?>
                 </label>
@@ -51,7 +56,7 @@ if (!empty($advancedCustom->showOnlyEncoderAutomaticResolutions)) {
             if (empty($advancedCustom->doNotShowEncoderResolutionSD)) {
             ?>
                 <label class="checkbox-inline">
-                    <input type="checkbox" id="inputSD" <?php if (!empty($advancedCustom->doNotShowEncoderHLS)) echo 'checked="checked"'; ?> class="mp4Checkbox" onclick="if ($(this).is(':checked')) {
+                    <input type="checkbox" id="inputSD" data-source-height="480" <?php if (!empty($advancedCustom->doNotShowEncoderHLS)) echo 'checked="checked"'; ?> class="mp4Checkbox" onclick="if ($(this).is(':checked')) {
                                                     $('#inputHLS').prop('checked', false);
                                                 }" /> <?php echo __('SD'); ?>
                 </label>
@@ -60,7 +65,7 @@ if (!empty($advancedCustom->showOnlyEncoderAutomaticResolutions)) {
             if (empty($advancedCustom->doNotShowEncoderResolutionHD)) {
             ?>
                 <label class="checkbox-inline">
-                    <input type="checkbox" id="inputHD" <?php if (!empty($advancedCustom->doNotShowEncoderHLS)) echo 'checked="checked"'; ?> class="mp4Checkbox" onclick="if ($(this).is(':checked')) {
+                    <input type="checkbox" id="inputHD" data-source-height="720" <?php if (!empty($advancedCustom->doNotShowEncoderHLS)) echo 'checked="checked"'; ?> class="mp4Checkbox" onclick="if ($(this).is(':checked')) {
                                                     $('#inputHLS').prop('checked', false);
                                                 }" /> <?php echo __('HD'); ?>
                 </label>
@@ -222,6 +227,7 @@ document.addEventListener('DOMContentLoaded', function () {
 }, true);
 </script>
 <script src="<?php echo htmlspecialchars($global['webSiteRootURL'], ENT_QUOTES, 'UTF-8'); ?>view/js/audioResolutionLock.js?<?php echo (int) filectime(__DIR__ . '/../js/audioResolutionLock.js'); ?>"></script>
+<script src="<?php echo htmlspecialchars($global['webSiteRootURL'], ENT_QUOTES, 'UTF-8'); ?>view/js/sourceInfo.js?<?php echo (int) filectime(__DIR__ . '/../js/sourceInfo.js'); ?>"></script>
 <?php if (!empty($uploadAverageSeconds)) { ?>
 <script>
 (function initUploadTiming() {
