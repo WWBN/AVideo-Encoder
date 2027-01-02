@@ -552,6 +552,25 @@ body {
     display: inline-block;
 }
 
+#queueNotifyToggle {
+    margin-bottom: 12px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+#queueNotifyToggle:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+}
+
+@media (max-width: 767px) {
+    #queueNotifyToggle {
+        display: block;
+        width: 100%;
+        min-height: 44px;
+    }
+}
+
 .queue-item .queue-retry:focus-visible {
     outline: 2px solid #222;
     outline-offset: 2px;
@@ -566,6 +585,8 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+    #queueNotifyToggle,
+    #queueNotifyToggle:active,
     .queue-item,
     .queue-item:hover,
     .queue-item .queue-retry,
