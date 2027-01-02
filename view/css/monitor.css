@@ -243,6 +243,24 @@
     border-bottom: 0;
 }
 
+li.monitor-env-warning,
+li.monitor-env-failed {
+    position: relative;
+    isolation: isolate;
+    padding-left: 12px;
+}
+
+li.monitor-env-warning > .monitor-env-status::before,
+li.monitor-env-failed > .monitor-env-status::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-left: 3px solid currentColor;
+    background-color: color-mix(in srgb, currentColor 8%, transparent);
+    pointer-events: none;
+}
+
 .monitor-env-label {
     font-weight: 600;
 }
