@@ -179,6 +179,14 @@ $settings = [
         </span>
     </div>
 
+    <?php $monitorHealthURL = $global['webSiteRootURL'] . 'view/health.json.php'; ?>
+    <div class="monitor-health-link">
+        <label for="monitorHealthURL"><?php echo $esc($tr('Health link')); ?></label>
+        <input type="text" id="monitorHealthURL" class="form-control input-sm" readonly value="<?php echo $esc($monitorHealthURL); ?>" aria-describedby="monitorHealthHint">
+        <button type="button" class="btn btn-default btn-sm" data-monitor-copy="<?php echo $esc($monitorHealthURL); ?>" aria-label="<?php echo $esc($tr('Copy health link')); ?>"><i class="far fa-copy" aria-hidden="true"></i> <?php echo $esc($tr('Copy')); ?></button>
+        <small id="monitorHealthHint" class="text-muted"><?php echo $esc($tr('Uptime tools can check this address. It returns HTTP 503 when the monitor stops or cannot be checked.')); ?></small>
+    </div>
+
     <section class="panel panel-default version-hero" aria-label="<?php echo $esc($tr('Monitor status')); ?>">
         <div class="version-hero-glow text-<?php echo $esc($health[0]); ?>" aria-hidden="true"></div>
         <div class="version-hero-main">
