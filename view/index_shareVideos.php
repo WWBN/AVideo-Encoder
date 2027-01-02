@@ -8,6 +8,39 @@
         ?>
     </div>
     <div class="panel-body <?php echo getCSSAnimationClassAndStyle('animate__bounceInLeft'); ?>">
+        <p class="text-right">
+            <a class="encoder-help-link text-muted" href="view/help.php" target="_blank" rel="noopener" id="encoderUploadHelp"
+               data-help="<?php echo htmlspecialchars(__('Help', true), ENT_QUOTES, 'UTF-8'); ?>"
+               data-queue-help="<?php echo htmlspecialchars(__('Help about queue statuses', true), ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(__('Help: queue statuses and timing', true), ENT_QUOTES, 'UTF-8'); ?></a>
+        </p>
+        <script>
+            (function () {
+                var labels = document.getElementById('encoderUploadHelp').dataset;
+                function translateHelp(root) {
+                    root.querySelectorAll('.queue-item-heading .encoder-help-link').forEach(function (link) {
+                        link.setAttribute('aria-label', labels.queueHelp);
+                        link.querySelector('.encoder-help-text').textContent = labels.help;
+                    });
+                }
+                function watchQueue() {
+                    var queue = document.getElementById('encoding');
+                    if (!queue) return;
+                    translateHelp(queue);
+                    new MutationObserver(function (changes) {
+                        changes.forEach(function (change) {
+                            change.addedNodes.forEach(function (node) {
+                                if (node.nodeType === 1) translateHelp(node);
+                            });
+                        });
+                    }).observe(queue, {childList: true, subtree: true});
+                }
+                if (document.readyState === 'loading') {
+                    document.addEventListener('DOMContentLoaded', watchQueue);
+                } else {
+                    watchQueue();
+                }
+            }());
+        </script>
         <?php if (!empty($localEncoderURL)) { ?>
             <div class="alert alert-info" role="note">
                 <p><strong><?php echo __('Prepare videos on your computer with Local Encoder'); ?></strong></p>
