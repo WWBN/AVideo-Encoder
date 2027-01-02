@@ -13,7 +13,7 @@ foreach ($phpProblems as $phpProblem) {
         ? sprintf(__('The command-line PHP %s that runs the encoding queue and the monitor cron'), $phpProblem['phpVersion']) . ' (<code>' . htmlspecialchars($phpProblem['binary'], ENT_QUOTES, 'UTF-8') . '</code>)'
         : sprintf(__('The web server PHP %s'), $phpProblem['phpVersion']);
     ?>
-    <div class="alert alert-danger encoderPHPRequirements">
+    <div class="alert alert-danger encoderPHPRequirements" role="alert">
         <strong><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> <?php echo __('Missing PHP extensions'); ?>:</strong>
         <?php echo $phpWho; ?> <?php echo __('does not have'); ?>
         <strong><?php echo htmlspecialchars(implode(', ', $phpProblem['missing']), ENT_QUOTES, 'UTF-8'); ?></strong>.
@@ -58,14 +58,14 @@ $monitorIssueTexts = [
 ];
 ?>
 <?php if ($monitorReport['tablesMissing']) { ?>
-    <div class="alert alert-warning" id="encoderMonitorStatus">
+    <div class="alert alert-warning" id="encoderMonitorStatus" role="status">
         <strong><i class="fas fa-heartbeat" aria-hidden="true"></i> <?php echo __('Encoder monitor'); ?>:</strong>
         <?php echo __('Run the pending database update in the Update tab to enable stuck and failed video alerts.'); ?>
         <a href="#monitor" data-monitor-open class="alert-link monitor-open-link"><?php echo __('Open the monitor'); ?> <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
     </div>
 <?php } ?>
 <?php if ($monitorStopped || !empty($monitorReport['lastError'])) { ?>
-    <div class="alert alert-danger" id="encoderMonitorStatus">
+    <div class="alert alert-danger" id="encoderMonitorStatus" role="alert">
         <strong><i class="fas fa-heartbeat" aria-hidden="true"></i> <?php echo __('Encoder monitor'); ?>:</strong>
         <?php if ($monitorStopped && $monitorAge < 0) { ?>
             <?php echo __('The encoder cron is not installed.'); ?>
@@ -87,7 +87,7 @@ $monitorIssueTexts = [
     </div>
 <?php } ?>
 <?php if (!empty($monitorReport['streamerIssues'])) { ?>
-    <div class="alert alert-warning encoder-monitor-delivery-notice">
+    <div class="alert alert-warning encoder-monitor-delivery-notice" role="status">
         <strong><i class="fas fa-envelope" aria-hidden="true"></i> <?php echo __('Encoder alerts'); ?>:</strong>
         <?php echo __('These accounts have unresolved Encoder alert delivery failures from the last 24 hours.'); ?>
         <ul style="margin: 5px 0 0;">
