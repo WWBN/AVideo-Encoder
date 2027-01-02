@@ -163,6 +163,7 @@ $(function () {
         return $.ajax({url: url, dataType: 'html', cache: false, timeout: 30000}).done(function (html) {
             var focused = document.activeElement;
             var focusId = focused.matches('.monitor-details-toggle, .monitor-details button, .monitor-details-text, #monitorHistorySummary, #monitor [data-monitor-reason-jump]') ? focused.id : '';
+            if (focused.matches('#monitorActivitySummary')) { focusId = focused.id; }
             var tableScroll = $('.monitor-jobs .table-responsive').scrollTop();
             var logScroll = new Map();
             $('.monitor-details:not([hidden]) .monitor-details-text').each(function () {
@@ -173,6 +174,7 @@ $(function () {
             var searchSelection = focused.matches('input[data-monitor-search]')
                 ? [focused.selectionStart, focused.selectionEnd, focused.selectionDirection] : null;
             var clearFocus = focused.matches('[data-monitor-search-clear]');
+            var activityOpen = document.querySelector('#monitor details.monitor-activity')?.open;
             var historyOpen = document.querySelector('#monitor details.monitor-history')?.open;
             $('#encoderMonitorDashboard').replaceWith(html);
             if (historyOpen) {
@@ -180,6 +182,10 @@ $(function () {
                 if (historyPanel) { historyPanel.open = true; }
             }
             applyMonitorFilter();
+            if (activityOpen) {
+                var activityPanel = document.querySelector('#monitor details.monitor-activity');
+                if (activityPanel) { activityPanel.open = true; }
+            }
             if (isOpen() && searchSelection) {
                 var search = document.querySelector('#monitor input[data-monitor-search]');
                 if (search) {

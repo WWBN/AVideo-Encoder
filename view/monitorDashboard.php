@@ -650,6 +650,64 @@ $settings = [
         <?php } ?>
     </details>
 
+    <?php
+    $activity = [];
+    $activityJobs = $monitor['jobs'] ?? [];
+    foreach ($activityJobs as $job) {
+        if (empty($job['last_alert_at']) && empty($job['dead_since'])) {
+            continue;
+        }
+        $title = (string) ($job['title'] ?? '');
+        $activityJob = '#' . intval($job['id']) . ' ' . ($title !== '' ? $title : $tr('Untitled'));
+        if (!empty($job['last_alert_at'])) {
+            $action = $alertLabels[(string) ($job['last_alert_type'] ?? '')] ?? $tr('Owner alert');
+            $activityResult = (string) ($job['last_result'] ?? '');
+            if (strpos($activityResult, 'failed') === 0) {
+                // A failed attempt leaves the earlier alert time and type unchanged.
+                $action .= ' · ' . $tr('A later alert attempt was not accepted');
+            } elseif ($activityResult !== '') {
+                $action .= ' · ' . ($activityResult === 'sent' ? $tr('Delivered') : $tr('Skipped'));
+            }
+            $activity[] = ['time' => $job['last_alert_at'], 'job' => $activityJob, 'action' => $action];
+        }
+        if (!empty($job['dead_since'])) {
+            $activity[] = ['time' => $job['dead_since'], 'job' => $activityJob, 'action' => $tr('Dead worker detected')];
+        }
+    }
+    usort($activity, function ($a, $b) {
+        return strcmp($b['time'], $a['time']);
+    });
+    $activity = array_slice($activity, 0, 20);
+    ?>
+    <details class="monitor-activity panel panel-default version-card">
+        <summary id="monitorActivitySummary"><?php echo $esc($tr('Recent activity')); ?></summary>
+        <p class="text-muted small"><?php echo $esc($tr('Shows up to 20 entries from the jobs listed above, including the latest recorded alert and dead worker detection for each job.')); ?></p>
+        <?php if (empty($activity)) { ?>
+            <p class="text-muted"><?php echo $esc($tr('No alert or dead worker detection timestamps are available for these jobs.')); ?></p>
+        <?php } else { ?>
+            <div class="table-responsive">
+                <table class="table monitor-table" aria-labelledby="monitorActivitySummary">
+                    <thead>
+                        <tr>
+                            <th scope="col"><?php echo $esc($tr('Time')); ?></th>
+                            <th scope="col"><?php echo $esc($tr('Job')); ?></th>
+                            <th scope="col"><?php echo $esc($tr('Action')); ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($activity as $entry) { ?>
+                            <tr>
+                                <td><span class="monitor-duration-label"><?php echo $esc($tr('Time')); ?> </span><span class="monitor-activity-time"><?php echo $esc($entry['time']); ?></span></td>
+                                <td><span class="monitor-duration-label"><?php echo $esc($tr('Job')); ?> </span><?php echo $esc($entry['job']); ?></td>
+                                <td><span class="monitor-duration-label"><?php echo $esc($tr('Action')); ?> </span><?php echo $esc($entry['action']); ?></td>
+                            </tr>
+                        <?php } ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php } ?>
+    </details>
+
     <details class="version-explanation" <?php echo $healthy ? '' : 'open'; ?>>
         <summary><i class="fas fa-terminal" aria-hidden="true"></i> <?php echo $esc($tr('Installation and troubleshooting')); ?></summary>
         <p class="text-muted"><?php echo $esc($tr('The cron is installed only by root, in /etc/cron.d. It runs every minute as the web server user, never as root. In Docker, run the commands inside the encoder container.')); ?></p>
