@@ -534,7 +534,15 @@ $settings = [
         <?php } ?>
     </section>
 
-    <?php $history = monitorRecentHistory(); ?>
+    <?php
+    $history = monitorRecentHistory();
+    try {
+        require_once __DIR__ . '/monitorSummary.php';
+        monitorSummaryRender($history, $tr, $esc);
+    } catch (\Throwable $th) {
+        error_log('monitorDashboard: could not render the seven-day summary');
+    }
+    ?>
     <details class="monitor-history panel panel-default version-card">
         <summary id="monitorHistorySummary"><?php echo $esc($tr('Recent history')); ?></summary>
         <?php if (empty($history)) { ?>

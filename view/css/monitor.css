@@ -327,8 +327,92 @@
 }
 
 .monitor-jobs,
+.monitor-summary,
 .monitor-history {
     margin-bottom: 20px;
+}
+
+.monitor-summary {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+
+.monitor-summary dl {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin: 16px 0;
+}
+
+.monitor-summary dt {
+    font-weight: 400;
+}
+
+.monitor-summary dd {
+    margin: 4px 0 0;
+    font-size: 22px;
+    font-weight: 600;
+}
+
+.monitor-summary h4 {
+    margin: 0 0 12px;
+    padding-top: 16px;
+    border-top: 1px solid var(--monitor-line);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.monitor-summary-chart {
+    display: flex;
+    gap: 6px;
+    height: 140px;
+    text-align: center;
+    font-size: 12px;
+}
+
+.monitor-summary-day {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-width: 0;
+    gap: 4px;
+}
+
+.monitor-summary-track {
+    display: flex;
+    flex: 1;
+    align-items: flex-end;
+    justify-content: center;
+    min-height: 0;
+}
+
+.monitor-summary-bar {
+    width: 70%;
+    max-width: 48px;
+    min-height: 2px;
+    border-radius: 4px 4px 0 0;
+    background: currentColor;
+}
+
+.monitor-summary-bar:not(.text-danger) {
+    background: var(--monitor-line);
+}
+
+@container (max-width: 860px) {
+    .monitor-summary dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 860px) {
+    .monitor-summary dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container (max-width: 600px) {
+    .monitor-summary dl { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 600px) {
+    .monitor-summary dl { grid-template-columns: minmax(0, 1fr); }
 }
 
 .monitor-history {
