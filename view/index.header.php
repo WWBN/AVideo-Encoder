@@ -31,6 +31,11 @@
             'elapsed' => function_exists('__') ? __('No progress for %d min', true) : 'No progress for %d min'
         ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
         window.encoderStalledConfig = {seconds: 300};
+        window.encoderDelayLabels = <?php echo json_encode([
+            'busy' => function_exists('__') ? __('Many videos are waiting to be encoded. If your video is queued, it is safe. Videos waiting or processing: %d.', true) : 'Many videos are waiting to be encoded. If your video is queued, it is safe. Videos waiting or processing: %d.',
+            'delayed' => function_exists('__') ? __('Encoding may be delayed on our side. If your video is queued or processing, it is safe, so do not upload it again. Videos waiting or processing: %d.', true) : 'Encoding may be delayed on our side. If your video is queued or processing, it is safe, so do not upload it again. Videos waiting or processing: %d.',
+            'close' => function_exists('__') ? __('Dismiss notice', true) : 'Dismiss notice'
+        ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
         window.QUEUE_NOTIFY_LABELS = <?php echo json_encode([
             'on' => function_exists('__') ? __('Notify me when done', true) : 'Notify me when done',
             'off' => function_exists('__') ? __('Turn off notifications', true) : 'Turn off notifications',
@@ -49,6 +54,7 @@
     <script src="<?php echo htmlspecialchars($global['webSiteRootURL'], ENT_QUOTES, 'UTF-8'); ?>view/js/queueStalled.js?cache=<?php echo is_file(__DIR__ . '/js/queueStalled.js') ? (int) filemtime(__DIR__ . '/js/queueStalled.js') : 0; ?>" type="text/javascript"></script>
     <script src="<?php echo htmlspecialchars($global['webSiteRootURL'], ENT_QUOTES, 'UTF-8'); ?>view/js/queueCancel.js?cache=<?php echo is_file(__DIR__ . '/js/queueCancel.js') ? (int) filemtime(__DIR__ . '/js/queueCancel.js') : 0; ?>" type="text/javascript"></script>
     <script src="<?php echo htmlspecialchars($global['webSiteRootURL'], ENT_QUOTES, 'UTF-8'); ?>view/js/queueNotify.js?cache=<?php echo is_file(__DIR__ . '/js/queueNotify.js') ? (int) filemtime(__DIR__ . '/js/queueNotify.js') : 0; ?>" type="text/javascript"></script>
+    <script src="<?php echo htmlspecialchars($global['webSiteRootURL'], ENT_QUOTES, 'UTF-8'); ?>view/js/queueDelayNotice.js?cache=<?php echo is_file(__DIR__ . '/js/queueDelayNotice.js') ? (int) filemtime(__DIR__ . '/js/queueDelayNotice.js') : 0; ?>" type="text/javascript"></script>
     <link href="<?php echo $global['webSiteRootURL']; ?>node_modules/bootstrap/dist/css/bootstrap.min.css" rel="stylesheet" type="text/css" />
     <script src="<?php echo $global['webSiteRootURL']; ?>node_modules/bootstrap/dist/js/bootstrap.min.js" type="text/javascript"></script>
     <?php if ($streamerURL !== '') { ?>
