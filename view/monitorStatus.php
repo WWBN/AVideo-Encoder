@@ -24,14 +24,14 @@ foreach ($phpProblems as $phpProblem) {
         <?php } ?>
         <hr style="margin: 10px 0;">
         <?php echo __('Run this on the server (Ubuntu) as root:'); ?>
-        <pre style="margin: 5px 0; white-space: pre-wrap;"><?php echo htmlspecialchars($phpProblem['installCommand'], ENT_QUOTES, 'UTF-8'); ?></pre>
+        <pre style="margin: 5px 0; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; overflow-x: auto;"><?php echo htmlspecialchars($phpProblem['installCommand'], ENT_QUOTES, 'UTF-8'); ?></pre>
         <?php if (!empty($phpProblem['enableCommand'])) { ?>
             <?php echo __('If the packages are already installed, enable the extensions:'); ?>
-            <pre style="margin: 5px 0; white-space: pre-wrap;"><?php echo htmlspecialchars($phpProblem['enableCommand'], ENT_QUOTES, 'UTF-8'); ?></pre>
+            <pre style="margin: 5px 0; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; overflow-x: auto;"><?php echo htmlspecialchars($phpProblem['enableCommand'], ENT_QUOTES, 'UTF-8'); ?></pre>
         <?php } ?>
         <?php if (!$phpProblem['isCLI']) { ?>
             <?php echo __('Then restart the web server:'); ?>
-            <pre style="margin: 5px 0; white-space: pre-wrap;">sudo systemctl restart apache2</pre>
+            <pre style="margin: 5px 0; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; overflow-x: auto;">sudo systemctl restart apache2</pre>
         <?php } else { ?>
             <?php echo __('No restart is needed: the next queue and cron runs use the new extensions.'); ?>
         <?php } ?>
@@ -74,13 +74,13 @@ $monitorIssueTexts = [
         <?php } ?>
         <?php if (!empty($monitorReport['lastError'])) { ?>
             <?php printf(__('Its last run failed %s minutes ago:'), intval($monitorReport['lastError']['age'])); ?>
-            <code><?php echo htmlspecialchars($monitorReport['lastError']['message'], ENT_QUOTES, 'UTF-8'); ?></code>
+            <code style="display: inline-block; box-sizing: border-box; white-space: normal; overflow-wrap: anywhere; max-width: 100%; overflow-x: auto;"><?php echo htmlspecialchars($monitorReport['lastError']['message'], ENT_QUOTES, 'UTF-8'); ?></code>
         <?php } ?>
         <?php echo __('Stuck or failed videos are not detected, and their owners on every site served by this encoder are not notified.'); ?>
         <?php if ($monitorStopped) { ?>
             <hr style="margin: 10px 0;">
             <?php echo __('Run this once on the server as root. In Docker, run it inside the encoder container:'); ?>
-            <pre style="margin: 5px 0; white-space: pre-wrap;"><?php echo htmlspecialchars($monitorInstall, ENT_QUOTES, 'UTF-8'); ?></pre>
+            <pre style="margin: 5px 0; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; overflow-x: auto;"><?php echo htmlspecialchars($monitorInstall, ENT_QUOTES, 'UTF-8'); ?></pre>
             <?php echo __('If it is already installed, check that the cron service is running and that it runs as the web server user, not root.'); ?>
         <?php } ?>
         <a href="#monitor" data-monitor-open class="alert-link monitor-open-link"><?php echo __('Open the monitor'); ?> <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
