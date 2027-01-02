@@ -165,19 +165,63 @@
                 // Show resolutions that will actually be encoded for this user
                 $resolutionsInfo = Format::getAvailableResolutionsInfoForUser(Login::getStreamerId());
 
+                $estimateBitrates = [];
+                $estimateTierRates = [];
+                $estimateMP4Limit = max(0, (int) ($advancedCustom->singleResolution->value ?? 0));
+                if (defined('Format::ENCODING_SETTINGS')) {
+                    foreach (Format::ENCODING_SETTINGS as $tier => $settings) {
+                        $maxrate = (int) ($settings['maxrate'] ?? 0);
+                        if ((int) $tier > 0 && $maxrate > 0) {
+                            $estimateTierRates[(int) $tier] = $maxrate;
+                        }
+                    }
+                }
                 if (!empty($resolutionsInfo)) {
                     foreach ($resolutionsInfo as $value) {
                         if (empty($value['resolutionChecked'])) {
                             continue;
                         }
-                        echo $value['label'];
+                        $height = (int) ($value['resolution'] ?? 0);
+                        if (isset($estimateTierRates[$height])) {
+                            $estimateBitrates[$height] = $estimateTierRates[$height];
+                            echo '<label class="estimate-resolution"><input type="checkbox" hidden disabled checked aria-describedby="estimateResolutionHelp" value="' . $height . '"> ' . $value['label'] . '</label>';
+                        } else {
+                            echo $value['label'];
+                        }
                     }
                 } else {
                     echo '<small class="text-warning">' . __('No resolutions available for encoding') . '</small>';
                 }
                 ?>
             </div>
+            <p id="outputEstimate" class="outputEstimate text-muted" role="status" aria-live="polite" aria-atomic="true" hidden
+               data-bitrates="<?php echo htmlspecialchars(json_encode((object) $estimateBitrates), ENT_QUOTES, 'UTF-8'); ?>"
+               data-tier-rates="<?php echo htmlspecialchars(json_encode((object) $estimateTierRates), ENT_QUOTES, 'UTF-8'); ?>"
+               data-mp4-limit="<?php echo $estimateMP4Limit; ?>"
+               data-save-original="<?php echo empty($advancedCustom->saveOriginalVideoResolution) ? '0' : '1'; ?>"
+               data-shared-audio="<?php echo empty($global['disableHLSAudioMultitrack']) ? '1' : '0'; ?>"
+               data-hls-mp4="<?php echo empty($advancedCustom->autoConvertToMp4) ? '0' : '1'; ?>"
+               data-auto-mp3="<?php echo empty($advancedCustom->autoConvertVideosToMP3) ? '0' : '1'; ?>"
+               data-formats="<?php echo htmlspecialchars(json_encode([
+                   'inputAutoHLS' => __('HLS'),
+                   'inputAutoMP4' => __('MP4'),
+                   'inputAutoWebm' => __('WebM'),
+                   'inputAutoAudio' => __('Audio'),
+                   'inputLow' => __('Low'),
+                   'inputSD' => __('SD'),
+                   'inputHD' => __('HD'),
+                   'inputWebM' => __('WebM'),
+               ]), ENT_QUOTES, 'UTF-8'); ?>"
+               data-label="<?php echo htmlspecialchars(__('Estimated output size'), ENT_QUOTES, 'UTF-8'); ?>"
+               data-about="<?php echo htmlspecialchars(__('about'), ENT_QUOTES, 'UTF-8'); ?>"
+               data-total="<?php echo htmlspecialchars(__('in total'), ENT_QUOTES, 'UTF-8'); ?>"
+               data-note="<?php echo htmlspecialchars(__('approximate, actual size varies'), ENT_QUOTES, 'UTF-8'); ?>"
+               data-empty="<?php echo htmlspecialchars(__('Select at least one format and resolution'), ENT_QUOTES, 'UTF-8'); ?>"
+               data-unavailable="<?php echo htmlspecialchars(__('Output size estimate unavailable'), ENT_QUOTES, 'UTF-8'); ?>"
+               data-loading="<?php echo htmlspecialchars(__('Reading video information…'), ENT_QUOTES, 'UTF-8'); ?>"></p>
+            <small id="estimateResolutionHelp" class="text-muted" hidden><?php echo htmlspecialchars(__('Resolution checkboxes change the estimate only. Encoding uses the configured resolutions.'), ENT_QUOTES, 'UTF-8'); ?></small>
         </div>
+        <script src="view/js/outputEstimate.js"></script>
         <?php
         if (!empty($_REQUEST['callback'])) {
             $json = json_decode($_REQUEST['callback']);

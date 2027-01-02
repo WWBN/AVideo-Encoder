@@ -1012,6 +1012,41 @@ body {
     vertical-align: middle;
 }
 
+.outputEstimate,
+#estimateResolutionHelp {
+    flex: 0 0 100%;
+    min-width: 0;
+    margin: 4px 0 0;
+    font-size: 13px;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.availableResolutionsLabels .estimate-resolution {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+}
+
+.estimate-resolution:has(input:not([hidden])) {
+    min-height: 36px;
+    cursor: pointer;
+}
+
+.estimate-resolution input[type="checkbox"] {
+    margin: 0;
+    width: 16px;
+    height: 16px;
+}
+
+.estimate-resolution input:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
+.availableResolutionsLabels > .estimate-resolution > .label,
 .availableResolutionsLabels > .label {
     justify-content: center;
     height: 24px;
@@ -1019,6 +1054,7 @@ body {
     padding-bottom: 0;
 }
 
+.availableResolutionsLabels > .estimate-resolution > .label > .label,
 .availableResolutionsLabels > .label > .label {
     height: 16px;
     min-height: 0;
