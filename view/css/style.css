@@ -523,6 +523,94 @@ body {
 .queue-item.queue-item-status-done { border-left-color: #5cb85c; }
 .queue-item.queue-item-status-error { border-left-color: #d9534f; }
 
+.queue-stepper {
+    display: flex;
+    gap: 4px;
+    margin: 12px 12px 0;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
+    line-height: 1.35;
+    text-align: center;
+}
+
+.queue-stepper > li {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.queue-stepper > li:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    top: 11px;
+    inset-inline-start: calc(50% + 16px);
+    width: calc(100% - 28px);
+    border-top: 2px solid rgba(127, 127, 127, .4);
+}
+
+.queue-stepper .queue-step-marker {
+    display: block;
+    position: relative;
+    width: 24px;
+    height: 24px;
+    margin: 0 auto 4px;
+    border-radius: 50%;
+    background-color: #707070;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 24px;
+}
+
+.queue-stepper .is-done .queue-step-marker { background-color: #287a3e; }
+.queue-stepper .is-done::after { border-top-color: #287a3e; }
+.queue-stepper .is-current .queue-step-marker { background-color: #337ab7; }
+.queue-stepper .is-failed .queue-step-marker { background-color: #d9534f; font-size: 18px; }
+.queue-stepper .is-current,
+.queue-stepper .is-failed { font-weight: 700; }
+
+.queue-stepper .is-current .queue-step-marker::before {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border: 2px solid #337ab7;
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: queue-step-spin 1s linear infinite;
+}
+
+@keyframes queue-step-spin {
+    to { transform: rotate(360deg); }
+}
+
+.queue-stepper-note {
+    display: block;
+    margin: 6px 12px 0;
+    text-align: center;
+    font-size: 12px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.queue-stepper-note:empty { display: none; }
+
+@media (max-width: 479px) {
+    .queue-stepper {
+        flex-wrap: wrap;
+        margin-inline: 6px;
+        font-size: 11px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .queue-stepper .is-current .queue-step-marker::before {
+        animation: none;
+    }
+}
+
 .queue-item .encoder-stalled-badge {
     display: inline-block;
     margin: 8px 0 4px;
