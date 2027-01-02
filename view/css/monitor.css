@@ -363,6 +363,31 @@
     margin: 0 0 16px;
 }
 
+.monitor-jobs .monitor-csv-form {
+    display: inline-block;
+    margin: 0;
+    margin-inline-start: auto;
+}
+
+.monitor-jobs .monitor-csv-form + .monitor-retry-all {
+    margin-inline-start: 0;
+}
+
+.monitor-csv-form .btn:focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+    .monitor-jobs .monitor-csv-form {
+        flex: 0 0 100%;
+    }
+    .monitor-csv-form .btn {
+        width: 100%;
+        min-height: 44px;
+    }
+}
+
 .monitor-jobs .monitor-chip {
     max-width: 100%;
     padding: 5px 10px;
