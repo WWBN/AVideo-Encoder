@@ -61,7 +61,7 @@ function localEncoderEscape($value) { return htmlspecialchars($value, ENT_QUOTES
     <div class="panel panel-primary" id="local-encoder-launcher">
         <div class="panel-heading"><?php echo __('Open Local Encoder'); ?></div>
         <div class="panel-body">
-            <p data-status role="status" aria-live="polite"><?php echo __('Checking whether Local Encoder is running on this computer...'); ?></p>
+            <p data-status role="status" aria-live="polite" class="alert alert-info"><?php echo __('Checking whether Local Encoder is running on this computer...'); ?></p>
             <p><?php echo __('Your current account will connect automatically. Review your video before adding it to the queue.'); ?></p>
             <p class="local-encoder-site"><strong><?php echo localEncoderEscape($site); ?></strong></p>
             <p><a data-control class="hidden"><?php echo __('Open the running control page'); ?></a></p>
