@@ -21,6 +21,14 @@
         <?php $encoderRetrySession = function_exists('getPHPSessionIDURL') ? (string) getPHPSessionIDURL() : ''; ?>
         window.encoderRetryURL = <?php echo json_encode($global['webSiteRootURL'] . 'view/retryQueueItem.json.php' . ($encoderRetrySession !== '' ? '?' . $encoderRetrySession : ''), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
         window.encoderCancelURL = <?php echo json_encode($global['webSiteRootURL'] . 'view/cancelQueueItem.json.php' . ($encoderRetrySession !== '' ? '?' . $encoderRetrySession : ''), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+        window.encoderMoveFrontURL = <?php echo json_encode($global['webSiteRootURL'] . 'view/moveQueueItemFront.json.php' . ($encoderRetrySession !== '' ? '?' . $encoderRetrySession : ''), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+        window.encoderMoveFrontToken = <?php echo json_encode(function_exists('getEncoderAdminCSRFToken') ? getEncoderAdminCSRFToken() : '', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+        window.encoderMoveFrontLabels = <?php echo json_encode([
+            'move' => function_exists('__') ? __('Move to front', true) : 'Move to front',
+            'moved' => function_exists('__') ? __('Moved to the front', true) : 'Moved to the front',
+            'already' => function_exists('__') ? __('Already at the front', true) : 'Already at the front',
+            'error' => function_exists('__') ? __('An error occurred', true) : 'An error occurred'
+        ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
         window.encoderCancelLabels = <?php echo json_encode([
             'cancel' => function_exists('__') ? __('Cancel', true) : 'Cancel',
             'confirm' => function_exists('__') ? __('Cancel this waiting video?', true) : 'Cancel this waiting video?',
@@ -41,6 +49,7 @@
     <script src="<?php echo htmlspecialchars($global['webSiteRootURL'], ENT_QUOTES, 'UTF-8'); ?>view/js/queueRetry.js?cache=<?php echo is_file(__DIR__ . '/js/queueRetry.js') ? (int) filemtime(__DIR__ . '/js/queueRetry.js') : 0; ?>" type="text/javascript"></script>
     <script src="<?php echo htmlspecialchars($global['webSiteRootURL'], ENT_QUOTES, 'UTF-8'); ?>view/js/queueStalled.js?cache=<?php echo is_file(__DIR__ . '/js/queueStalled.js') ? (int) filemtime(__DIR__ . '/js/queueStalled.js') : 0; ?>" type="text/javascript"></script>
     <script src="<?php echo htmlspecialchars($global['webSiteRootURL'], ENT_QUOTES, 'UTF-8'); ?>view/js/queueCancel.js?cache=<?php echo is_file(__DIR__ . '/js/queueCancel.js') ? (int) filemtime(__DIR__ . '/js/queueCancel.js') : 0; ?>" type="text/javascript"></script>
+    <script src="<?php echo htmlspecialchars($global['webSiteRootURL'], ENT_QUOTES, 'UTF-8'); ?>view/js/queueMoveFront.js?cache=<?php echo is_file(__DIR__ . '/js/queueMoveFront.js') ? (int) filemtime(__DIR__ . '/js/queueMoveFront.js') : 0; ?>" type="text/javascript"></script>
     <link href="<?php echo $global['webSiteRootURL']; ?>node_modules/bootstrap/dist/css/bootstrap.min.css" rel="stylesheet" type="text/css" />
     <script src="<?php echo $global['webSiteRootURL']; ?>node_modules/bootstrap/dist/js/bootstrap.min.js" type="text/javascript"></script>
     <?php if ($streamerURL !== '') { ?>
