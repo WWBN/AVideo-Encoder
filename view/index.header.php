@@ -31,6 +31,20 @@
             'elapsed' => function_exists('__') ? __('No progress for %d min', true) : 'No progress for %d min'
         ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
         window.encoderStalledConfig = {seconds: 300};
+        window.queueStepperLabels = <?php echo json_encode([
+            'progress' => function_exists('__') ? __('Video progress', true) : 'Video progress',
+            'download' => function_exists('__') ? __('Download', true) : 'Download',
+            'encode' => function_exists('__') ? __('Encode', true) : 'Encode',
+            'transfer' => function_exists('__') ? __('Transfer', true) : 'Transfer',
+            'downloading' => function_exists('__') ? __('Downloading', true) : 'Downloading',
+            'encoding' => function_exists('__') ? __('Encoding', true) : 'Encoding',
+            'transferring' => function_exists('__') ? __('Transferring', true) : 'Transferring',
+            'done' => function_exists('__') ? __('Done', true) : 'Done',
+            'current' => function_exists('__') ? __('Current', true) : 'Current',
+            'pending' => function_exists('__') ? __('Pending', true) : 'Pending',
+            'failed' => function_exists('__') ? __('Failed', true) : 'Failed',
+            'renditions' => function_exists('__') ? __('Extra renditions may still appear.', true) : 'Extra renditions may still appear.'
+        ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
         window.encoderDelayLabels = <?php echo json_encode([
             'busy' => function_exists('__') ? __('Many videos are waiting to be encoded. If your video is queued, it is safe. Videos waiting or processing: %d.', true) : 'Many videos are waiting to be encoded. If your video is queued, it is safe. Videos waiting or processing: %d.',
             'delayed' => function_exists('__') ? __('Encoding may be delayed on our side. If your video is queued or processing, it is safe, so do not upload it again. Videos waiting or processing: %d.', true) : 'Encoding may be delayed on our side. If your video is queued or processing, it is safe, so do not upload it again. Videos waiting or processing: %d.',
@@ -52,6 +66,7 @@
     </script>
     <script src="<?php echo htmlspecialchars($global['webSiteRootURL'], ENT_QUOTES, 'UTF-8'); ?>view/js/queueRetry.js?cache=<?php echo is_file(__DIR__ . '/js/queueRetry.js') ? (int) filemtime(__DIR__ . '/js/queueRetry.js') : 0; ?>" type="text/javascript"></script>
     <script src="<?php echo htmlspecialchars($global['webSiteRootURL'], ENT_QUOTES, 'UTF-8'); ?>view/js/queueStalled.js?cache=<?php echo is_file(__DIR__ . '/js/queueStalled.js') ? (int) filemtime(__DIR__ . '/js/queueStalled.js') : 0; ?>" type="text/javascript"></script>
+    <script src="<?php echo htmlspecialchars($global['webSiteRootURL'], ENT_QUOTES, 'UTF-8'); ?>view/js/queueStepper.js?cache=<?php echo is_file(__DIR__ . '/js/queueStepper.js') ? (int) filemtime(__DIR__ . '/js/queueStepper.js') : 0; ?>" type="text/javascript"></script>
     <script src="<?php echo htmlspecialchars($global['webSiteRootURL'], ENT_QUOTES, 'UTF-8'); ?>view/js/queueCancel.js?cache=<?php echo is_file(__DIR__ . '/js/queueCancel.js') ? (int) filemtime(__DIR__ . '/js/queueCancel.js') : 0; ?>" type="text/javascript"></script>
     <script src="<?php echo htmlspecialchars($global['webSiteRootURL'], ENT_QUOTES, 'UTF-8'); ?>view/js/queueNotify.js?cache=<?php echo is_file(__DIR__ . '/js/queueNotify.js') ? (int) filemtime(__DIR__ . '/js/queueNotify.js') : 0; ?>" type="text/javascript"></script>
     <script src="<?php echo htmlspecialchars($global['webSiteRootURL'], ENT_QUOTES, 'UTF-8'); ?>view/js/queueDelayNotice.js?cache=<?php echo is_file(__DIR__ . '/js/queueDelayNotice.js') ? (int) filemtime(__DIR__ . '/js/queueDelayNotice.js') : 0; ?>" type="text/javascript"></script>
