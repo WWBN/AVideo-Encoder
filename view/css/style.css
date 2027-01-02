@@ -672,6 +672,87 @@ body {
     flex: 1 1 auto;
 }
 
+.encoder-help-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    min-height: 26px;
+    font-size: 13px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.encoder-help-link:hover,
+.encoder-help-link:focus {
+    text-decoration: underline;
+}
+
+.encoder-help-link:focus,
+.encoder-help a:focus {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+}
+
+body.encoder-help-page {
+    padding-top: 0;
+}
+
+.encoder-help {
+    max-width: 800px;
+    padding-top: 24px;
+    padding-bottom: 40px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.encoder-help h1 {
+    font-size: 28px;
+}
+
+.encoder-help h2 {
+    margin-top: 28px;
+    font-size: 22px;
+}
+
+.encoder-help dl > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    padding: 14px 0;
+    border-top: 1px solid rgba(127, 127, 127, .3);
+}
+
+.encoder-help dt {
+    flex: 0 1 140px;
+}
+
+.encoder-help dd {
+    flex: 1 1 300px;
+    min-width: 0;
+}
+
+.encoder-help dd p {
+    margin: 5px 0 0;
+}
+
+@media (max-width: 767px) {
+    .encoder-help-link,
+    .encoder-help a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 36px;
+    }
+
+    .encoder-help dl > div {
+        display: block;
+    }
+
+    .encoder-help dt {
+        margin-bottom: 6px;
+    }
+}
+
 .queue-item-heading .label {
     margin-left: 8px;
 }
