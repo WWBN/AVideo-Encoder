@@ -31,16 +31,23 @@ $(function () {
     var requeueFailed = <?php echo json_encode(__('Could not requeue the job. Refresh the page and try again.', true), JSON_HEX_TAG); ?>;
     var monitorFilter = 'all';
     var monitorReason = 'all';
+    var monitorSearch = '';
 
     function applyMonitorFilter() {
         var jobs = document.querySelector('#monitor .monitor-jobs');
         if (!jobs) { return; }
         var rows = jobs.querySelectorAll('[data-monitor-group]');
+        var query = monitorSearch.trim().toLowerCase();
+        var input = jobs.querySelector('input[data-monitor-search]');
+        if (input && input.value !== monitorSearch) { input.value = monitorSearch; }
         var visible = 0;
         rows.forEach(function (row) {
             var matches = monitorFilter === 'all' || row.dataset.monitorGroup === monitorFilter;
             if (matches && monitorFilter === 'failed' && monitorReason !== 'all') {
                 matches = row.dataset.monitorReason === monitorReason;
+            }
+            if (matches && query) {
+                matches = (row.dataset.monitorSearch || '').toLowerCase().includes(query);
             }
             row.classList.toggle('monitor-row-hidden', !matches);
             if (matches) { visible++; }
@@ -53,8 +60,30 @@ $(function () {
         var select = jobs.querySelector('[data-monitor-reason-filter]');
         if (select) { select.value = monitorReason; }
         var empty = jobs.querySelector('.monitor-filter-empty');
-        if (empty) { empty.hidden = rows.length === 0 || visible > 0; }
+        if (empty) { empty.hidden = !!query || rows.length === 0 || visible > 0; }
+        var searchEmpty = jobs.querySelector('[data-monitor-search-empty]');
+        if (searchEmpty) { searchEmpty.hidden = !query || visible > 0; }
+        var noJobs = jobs.querySelector('.monitor-empty');
+        if (noJobs) { noJobs.hidden = !!query; }
+        var clear = jobs.querySelector('[data-monitor-search-clear]');
+        if (clear) { clear.hidden = !query; }
     }
+    function clearMonitorSearch() {
+        monitorSearch = '';
+        applyMonitorFilter();
+        document.querySelector('#monitor input[data-monitor-search]')?.focus();
+    }
+    $(document).on('input', '#monitor input[data-monitor-search]', function () {
+        monitorSearch = this.value;
+        applyMonitorFilter();
+    });
+    $(document).on('click', '#monitor [data-monitor-search-clear]', clearMonitorSearch);
+    $(document).on('keydown', '#monitor input[data-monitor-search]', function (event) {
+        if (event.key === 'Escape' && !event.originalEvent?.isComposing) {
+            event.preventDefault();
+            clearMonitorSearch();
+        }
+    });
     $(document).on('click', '#monitor [data-monitor-filter]', function () {
         monitorFilter = this.dataset.monitorFilter;
         monitorReason = 'all';
@@ -128,6 +157,9 @@ $(function () {
             });
             var chipFocus = focused.matches('[data-monitor-filter]') ? focused.dataset.monitorFilter : '';
             var reasonFocus = focused.matches('[data-monitor-reason-filter]');
+            var searchSelection = focused.matches('input[data-monitor-search]')
+                ? [focused.selectionStart, focused.selectionEnd, focused.selectionDirection] : null;
+            var clearFocus = focused.matches('[data-monitor-search-clear]');
             var historyOpen = document.querySelector('#monitor details.monitor-history')?.open;
             $('#encoderMonitorDashboard').replaceWith(html);
             if (historyOpen) {
@@ -135,6 +167,15 @@ $(function () {
                 if (historyPanel) { historyPanel.open = true; }
             }
             applyMonitorFilter();
+            if (isOpen() && searchSelection) {
+                var search = document.querySelector('#monitor input[data-monitor-search]');
+                if (search) {
+                    search.focus({preventScroll: true});
+                    search.setSelectionRange(...searchSelection);
+                }
+            } else if (isOpen() && clearFocus) {
+                document.querySelector('#monitor [data-monitor-search-clear]')?.focus({preventScroll: true});
+            }
             if (isOpen() && (chipFocus || reasonFocus)) {
                 var target = reasonFocus ? document.querySelector('#monitor [data-monitor-reason-filter]')
                     : $('#monitor [data-monitor-filter]').filter(function () { return this.dataset.monitorFilter === chipFocus; })[0];
