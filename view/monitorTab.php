@@ -101,6 +101,19 @@ $(function () {
         var tone = $('#encoderMonitorDashboard').attr('data-health-tone') || 'muted';
         tab.find('.monitor-tab-dot').attr('class', 'monitor-tab-dot text-' + tone);
     }
+    $(document).on('click', '#monitor [data-monitor-reason-jump]', function () {
+        var select = document.querySelector('#monitor [data-monitor-reason-filter]');
+        var value = this.dataset.reasonValue;
+        if (!select || !value || value === 'all' || !Array.from(select.options).some(function (option) {
+            return option.value === value;
+        })) { return; }
+        monitorFilter = 'failed';
+        monitorReason = value;
+        monitorSearch = '';
+        applyMonitorFilter();
+        select.focus({preventScroll: true});
+        select.scrollIntoView({block: 'center', behavior: 'instant'});
+    });
     var openJobs = new Set();
     function showDetails(button, open) {
         var panel = document.getElementById(button.getAttribute('aria-controls'));
@@ -149,7 +162,7 @@ $(function () {
         $('#encoderMonitorRefresh').prop('disabled', true).find('i').addClass('fa-spin');
         return $.ajax({url: url, dataType: 'html', cache: false, timeout: 30000}).done(function (html) {
             var focused = document.activeElement;
-            var focusId = focused.matches('.monitor-details-toggle, .monitor-details button, .monitor-details-text, #monitorHistorySummary') ? focused.id : '';
+            var focusId = focused.matches('.monitor-details-toggle, .monitor-details button, .monitor-details-text, #monitorHistorySummary, #monitor [data-monitor-reason-jump]') ? focused.id : '';
             var tableScroll = $('.monitor-jobs .table-responsive').scrollTop();
             var logScroll = new Map();
             $('.monitor-details:not([hidden]) .monitor-details-text').each(function () {

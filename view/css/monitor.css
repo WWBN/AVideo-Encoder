@@ -327,9 +327,90 @@
 }
 
 .monitor-jobs,
+.monitor-reasons,
 .monitor-summary,
 .monitor-history {
     margin-bottom: 20px;
+}
+
+.monitor-reasons {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.monitor-reasons .version-card-heading {
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.monitor-reasons ul {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.monitor-reason-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 32%) minmax(0, 1fr) auto;
+    border: 0;
+    border-radius: 6px;
+    color: inherit;
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+    align-items: center;
+    gap: 6px 12px;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.monitor-reason-bar:hover {
+    background: var(--monitor-line);
+}
+
+.monitor-reason-bar:focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 2px;
+}
+
+.monitor-reason-track,
+.monitor-reason-fill {
+    display: block;
+    height: 8px;
+    border-radius: 8px;
+}
+
+.monitor-reason-track {
+    background: var(--monitor-line);
+}
+
+.monitor-reason-fill {
+    min-width: 2px;
+    background: currentColor;
+}
+
+.monitor-reason-count {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 767px) {
+    .monitor-reason-bar {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .monitor-reason-track {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+    .monitor-reason-count {
+        grid-column: 2;
+        grid-row: 1;
+    }
 }
 
 .monitor-summary {

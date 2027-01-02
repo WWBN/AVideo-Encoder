@@ -17,6 +17,15 @@ $esc = function ($value) {
 };
 try {
     $monitor = EncoderMonitor::getDashboardData();
+    $monitorListLimit = count($monitor['jobs']);
+    // Active jobs sort before errors. A capped list can omit entire failure reasons.
+    if ($monitor['jobsTotal'] > $monitorListLimit && $monitor['stats']['errors'] > 0) {
+        try {
+            $monitor = EncoderMonitor::getDashboardData(PHP_INT_MAX);
+        } catch (\Throwable $th) {
+            _error_log('monitorDashboard: ' . $th->getMessage());
+        }
+    }
 } catch (\Throwable $th) {
     _error_log('monitorDashboard: ' . $th->getMessage());
     ?>
@@ -377,6 +386,9 @@ $settings = [
         EncoderMonitor::REASON_DOWNLOAD => 'download',
         EncoderMonitor::REASON_CONVERSION => 'conversion',
         EncoderMonitor::REASON_TRANSFER => 'transfer',
+        EncoderMonitor::REASON_WORKER => 'worker',
+        EncoderMonitor::REASON_NO_VIDEO => 'no_video',
+        EncoderMonitor::REASON_UNKNOWN => 'unknown',
     ];
     // Stalled: a processing job whose worker process was not found.
     $jobGroup = function ($job) {
@@ -388,6 +400,25 @@ $settings = [
         }
         return (string) $job['group'];
     };
+    $reasonCounts = [];
+    $reasonExamples = [];
+    foreach ($monitor['jobs'] as $index => $job) {
+        if ($job['group'] !== EncoderMonitor::GROUP_ERROR) {
+            continue;
+        }
+        $reason = EncoderMonitor::getErrorReason((string) ($job['status_obs'] ?? ''));
+        if (!isset($reasonFilters[$reason])) {
+            $reason = EncoderMonitor::REASON_UNKNOWN;
+        }
+        // Keep the standard CSV rows and one example of each missing cause.
+        if ($index >= $monitorListLimit && !isset($reasonCounts[$reason])) {
+            $reasonExamples[] = $job;
+        }
+        $reasonCounts[$reason] = ($reasonCounts[$reason] ?? 0) + 1;
+    }
+    $monitor['jobs'] = array_merge(array_slice($monitor['jobs'], 0, $monitorListLimit), $reasonExamples);
+    $reasonComplete = array_sum($reasonCounts) === $failedCount;
+    arsort($reasonCounts, SORT_NUMERIC);
     $filterCounts = array_fill_keys(array_keys($filterLabels), 0);
     foreach ($monitor['jobs'] as $job) {
         $filterCounts['all']++;
@@ -398,6 +429,43 @@ $settings = [
     }
     $filterCapped = $monitor['jobsTotal'] > $filterCounts['all'];
     ?>
+    <section class="panel panel-default version-card monitor-reasons" aria-labelledby="monitorReasonsTitle">
+        <div class="version-card-heading">
+            <h3 id="monitorReasonsTitle"><?php echo $esc($tr('Failures by reason')); ?></h3>
+            <span class="version-pill text-muted"><?php echo $esc(sprintf($tr('Last %d days'), max(1, intval($cfg['retentionDays'])))); ?></span>
+        </div>
+        <?php if (!empty($report['tablesMissing'])) { ?>
+            <p class="text-muted"><?php echo $esc($tr('Unavailable')); ?></p>
+        <?php } else { ?>
+            <?php if (!$reasonComplete) { ?>
+                <p class="text-muted small"><?php echo $esc($tr('Some failed jobs could not be counted by reason.')); ?></p>
+            <?php } ?>
+            <?php if ($filterCapped && $reasonComplete && $reasonCounts) { ?>
+                <p class="text-muted small"><?php echo $esc($tr('Counts include all retained failures. Select a reason to see matching examples in the jobs table.')); ?></p>
+            <?php } ?>
+            <?php if (empty($reasonCounts)) { ?>
+                <p class="text-muted"><?php echo $esc($failedCount ? $tr('Unavailable') : $tr('No failed jobs')); ?></p>
+            <?php } else {
+                $reasonPeak = max($reasonCounts);
+                ?>
+                <ul>
+                    <?php foreach ($reasonCounts as $reasonKey => $count) {
+                        $reasonLabel = $reasonLabels[$reasonKey] ?? $reasonLabels[EncoderMonitor::REASON_UNKNOWN];
+                        ?>
+                        <li>
+                            <button type="button" class="monitor-reason-bar" id="monitor-reason-<?php echo $esc($reasonFilters[$reasonKey]); ?>"
+                                data-monitor-reason-jump="<?php echo $esc($reasonKey); ?>" data-reason-value="<?php echo $esc($reasonFilters[$reasonKey]); ?>"
+                                aria-label="<?php echo $esc(sprintf($count === 1 ? $tr('%s: %d failed job, show in the table') : $tr('%s: %d failed jobs, show in the table'), $reasonLabel, $count)); ?>">
+                                <span class="monitor-reason-label"><?php echo $esc($reasonLabel); ?></span>
+                                <span class="monitor-reason-track" aria-hidden="true"><span class="monitor-reason-fill text-danger" style="width: <?php echo $esc(round(100 * $count / $reasonPeak)); ?>%"></span></span>
+                                <strong class="monitor-reason-count"><?php echo $esc($count); ?></strong>
+                            </button>
+                        </li>
+                    <?php } ?>
+                </ul>
+            <?php } ?>
+        <?php } ?>
+    </section>
     <section class="panel panel-default version-card monitor-jobs">
         <div class="version-card-heading">
             <h3 id="monitorJobsHeading" tabindex="-1"><i class="fas fa-binoculars" aria-hidden="true"></i> <?php echo $esc($tr('Jobs being watched')); ?></h3>
@@ -414,7 +482,9 @@ $settings = [
                 </button>
             <?php } ?>
         </div>
-        <?php if ($filterCapped) { ?>
+        <?php if ($reasonExamples) { ?>
+            <p class="text-muted small"><?php echo $esc(sprintf($tr('Filters include extra failure examples. The CSV contains the %d most relevant jobs. The Queue Log tab lists all jobs.'), $monitorListLimit)); ?></p>
+        <?php } elseif ($filterCapped) { ?>
             <p class="text-muted small"><?php echo $esc(sprintf($tr('Filters apply to the %d most relevant of %d jobs. The Queue Log tab lists all of them.'), $filterCounts['all'], $monitor['jobsTotal'])); ?></p>
         <?php } ?>
         <div class="monitor-search">
@@ -528,7 +598,7 @@ $settings = [
                     </tbody>
                 </table>
             </div>
-            <?php if ($monitor['jobsTotal'] > count($monitor['jobs'])) { ?>
+            <?php if (!$reasonExamples && $monitor['jobsTotal'] > count($monitor['jobs'])) { ?>
                 <p class="text-muted small"><?php echo $esc(sprintf($tr('Showing the %d most relevant of %d jobs. The Queue Log tab lists all of them.'), count($monitor['jobs']), $monitor['jobsTotal'])); ?></p>
             <?php } ?>
         <?php } ?>
