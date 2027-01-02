@@ -74,15 +74,18 @@ $stalled = in_array(EncoderMonitor::SYSTEM_QUEUE_STALLED, $monitor['systemChecks
 $spike = in_array(EncoderMonitor::SYSTEM_ERROR_SPIKE, $monitor['systemChecks'], true);
 
 $streamerHosts = [];
-$streamerHost = function ($streamers_id) use (&$streamerHosts) {
+$streamerHost = function ($streamers_id, $hostOnly = false) use (&$streamerHosts) {
     $streamers_id = intval($streamers_id);
     if (!isset($streamerHosts[$streamers_id])) {
         $streamer = new Streamer($streamers_id);
         $url = (string) $streamer->getSiteURL();
         $host = parse_url($url, PHP_URL_HOST);
-        $streamerHosts[$streamers_id] = $host ? $host : ($url !== '' ? $url : 'Streamer #' . $streamers_id);
+        $streamerHosts[$streamers_id] = [
+            'host' => $host ?: '',
+            'label' => $host ?: ($url !== '' ? $url : 'Streamer #' . $streamers_id),
+        ];
     }
-    return $streamerHosts[$streamers_id];
+    return $streamerHosts[$streamers_id][$hostOnly ? 'host' : 'label'];
 };
 
 $groupTones = [EncoderMonitor::GROUP_WAITING => 'warning', EncoderMonitor::GROUP_PROCESSING => 'info', EncoderMonitor::GROUP_ERROR => 'danger'];
@@ -406,6 +409,11 @@ $settings = [
         <?php if ($filterCapped) { ?>
             <p class="text-muted small"><?php echo $esc(sprintf($tr('Filters apply to the %d most relevant of %d jobs. The Queue Log tab lists all of them.'), $filterCounts['all'], $monitor['jobsTotal'])); ?></p>
         <?php } ?>
+        <div class="monitor-search">
+            <?php $searchLabel = $tr('Search jobs by title, ID or site'); ?>
+            <input type="search" class="form-control input-sm" data-monitor-search aria-label="<?php echo $esc($searchLabel); ?>" placeholder="<?php echo $esc($searchLabel); ?>">
+            <button type="button" class="btn btn-default btn-xs" data-monitor-search-clear hidden aria-label="<?php echo $esc($tr('Clear search')); ?>">&times;</button>
+        </div>
         <div class="monitor-chips" role="group" aria-label="<?php echo $esc($tr('Filter jobs by status')); ?>">
             <?php foreach ($filterLabels as $filter => $label) { ?>
                 <button type="button" class="btn btn-default btn-xs monitor-chip" data-monitor-filter="<?php echo $esc($filter); ?>" aria-pressed="<?php echo $filter === 'all' ? 'true' : 'false'; ?>">
@@ -423,6 +431,7 @@ $settings = [
             </select>
         </label>
         <p class="monitor-filter-empty text-muted" role="status" hidden><?php echo $esc($filterCapped ? $tr('No matching jobs in this list.') : $tr('No jobs in this status')); ?></p>
+        <p class="monitor-search-empty text-muted" data-monitor-search-empty role="status" hidden><?php echo $esc($tr('No matching jobs in this list.')); ?></p>
         <?php if (empty($monitor['jobs'])) { ?>
             <div class="monitor-empty text-muted">
                 <i class="fas fa-check-circle" aria-hidden="true"></i>
@@ -446,10 +455,11 @@ $settings = [
                             $isError = $job['group'] === EncoderMonitor::GROUP_ERROR;
                             $jobId = intval($job['id']);
                             $jobTitle = $job['title'] !== null && $job['title'] !== '' ? $job['title'] : $tr('Untitled');
+                            $searchText = $jobTitle . ' #' . $jobId . ' ' . $streamerHost($job['streamers_id'], true);
                             $result = (string) $job['last_result'];
                             ?>
                             <?php $rowReason = $isError ? ($reasonFilters[EncoderMonitor::getErrorReason((string) ($job['status_obs'] ?? ''))] ?? '') : ''; ?>
-                            <tr data-monitor-group="<?php echo $esc($jobGroup($job)); ?>"<?php if ($rowReason !== '') { ?> data-monitor-reason="<?php echo $esc($rowReason); ?>"<?php } ?>>
+                            <tr data-monitor-group="<?php echo $esc($jobGroup($job)); ?>" data-monitor-search="<?php echo $esc(strtolower($searchText)); ?>"<?php if ($rowReason !== '') { ?> data-monitor-reason="<?php echo $esc($rowReason); ?>"<?php } ?>>
                                 <td>
                                     <span class="monitor-title"><?php echo $esc($jobTitle); ?></span>
                                     <small class="text-muted">#<?php echo $jobId; ?> &middot; <?php echo $esc($streamerHost($job['streamers_id'])); ?></small>

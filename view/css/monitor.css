@@ -359,6 +359,24 @@
     white-space: nowrap;
 }
 
+.monitor-jobs .monitor-search {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+    max-width: 360px;
+    margin-bottom: 16px;
+}
+
+.monitor-jobs .monitor-search input {
+    flex: 1;
+    min-width: 0;
+}
+
+.monitor-jobs .monitor-search button {
+    min-width: 30px;
+    font-size: 18px;
+}
+
 .monitor-jobs .monitor-chips {
     margin: 0 0 16px;
 }
@@ -414,6 +432,8 @@
     display: none;
 }
 
+.monitor-jobs .monitor-search input:focus-visible,
+.monitor-jobs .monitor-search button:focus-visible,
 .monitor-jobs .monitor-chip:focus-visible,
 .monitor-jobs .monitor-reason-filter select:focus-visible,
 .monitor-jobs .monitor-retry-all:focus-visible,
@@ -686,6 +706,11 @@
         white-space: normal;
     }
     .monitor-duration-label { display: inline; }
+    .monitor-jobs .monitor-search { max-width: 100%; }
+    .monitor-jobs .monitor-search input { font-size: 16px; }
+    .monitor-jobs .monitor-search button { min-width: 36px; }
+    .monitor-jobs .monitor-search input,
+    .monitor-jobs .monitor-search button,
     .monitor-jobs .monitor-chip,
     .monitor-jobs .monitor-reason-filter select {
         min-height: 36px;
