@@ -388,6 +388,7 @@ $settings = [
         }
         return (string) $job['group'];
     };
+    $activity = [];
     $filterCounts = array_fill_keys(array_keys($filterLabels), 0);
     foreach ($monitor['jobs'] as $job) {
         $filterCounts['all']++;
@@ -464,7 +465,23 @@ $settings = [
                             $jobId = intval($job['id']);
                             $jobTitle = $job['title'] !== null && $job['title'] !== '' ? $job['title'] : $tr('Untitled');
                             $searchText = $jobTitle . ' #' . $jobId . ' ' . $streamerHost($job['streamers_id'], true);
-                            $result = (string) $job['last_result'];
+                            $result = (string) ($job['last_result'] ?? '');
+                            $resultLabel = $result === '' ? '' : ($result === 'sent' ? $tr('Delivered') : (strpos($result, 'failed') === 0 ? $tr('Not accepted') : $tr('Skipped')));
+                            $activityJob = '#' . $jobId . ' ' . $jobTitle;
+                            if (!empty($job['last_alert_at'])) {
+                                $alertType = (string) ($job['last_alert_type'] ?? '');
+                                $action = $alertLabels[$alertType] ?? $tr('Owner alert');
+                                if (strpos($result, 'failed') === 0) {
+                                    // Failed attempts do not update last_alert_at or last_alert_type.
+                                    $action .= ' · ' . $tr('A later alert attempt was not accepted');
+                                } elseif ($resultLabel !== '') {
+                                    $action .= ' · ' . $resultLabel;
+                                }
+                                $activity[] = ['time' => $job['last_alert_at'], 'job' => $activityJob, 'action' => $action];
+                            }
+                            if (!empty($job['dead_since'])) {
+                                $activity[] = ['time' => $job['dead_since'], 'job' => $activityJob, 'action' => $tr('Dead worker detected')];
+                            }
                             ?>
                             <?php $rowReason = $isError ? ($reasonFilters[EncoderMonitor::getErrorReason((string) ($job['status_obs'] ?? ''))] ?? '') : ''; ?>
                             <tr data-monitor-group="<?php echo $esc($jobGroup($job)); ?>" data-monitor-search="<?php echo $esc(strtolower($searchText)); ?>"<?php if ($rowReason !== '') { ?> data-monitor-reason="<?php echo $esc($rowReason); ?>"<?php } ?>>
@@ -517,7 +534,6 @@ $settings = [
                                         <?php } ?>
                                         <?php if ($result !== '') {
                                             $resultTone = $result === 'sent' ? 'success' : (strpos($result, 'failed') === 0 ? 'danger' : 'muted');
-                                            $resultLabel = $result === 'sent' ? $tr('Delivered') : (strpos($result, 'failed') === 0 ? $tr('Not accepted') : $tr('Skipped'));
                                             ?>
                                             <span class="version-pill text-<?php echo $resultTone; ?>" title="<?php echo $esc($result); ?>"><?php echo $esc($resultLabel); ?></span>
                                         <?php } ?>
@@ -572,6 +588,41 @@ $settings = [
                                 <td><span class="version-pill text-<?php echo $failed ? 'danger' : 'success'; ?>"><?php echo $esc($failed ? $tr('Failed') : $tr('Done')); ?></span></td>
                                 <td><span class="monitor-duration-label"><?php echo $esc($tr('Duration')); ?> </span><span class="monitor-history-duration"><?php echo $esc(monitorHistoryDuration($finished['seconds'])); ?></span></td>
                                 <td><span class="monitor-duration-label"><?php echo $esc($tr('Completed')); ?> </span><span class="monitor-history-time"><?php echo $esc($finished['modified'] ?: '-'); ?></span></td>
+                            </tr>
+                        <?php } ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php } ?>
+    </details>
+
+    <?php
+    usort($activity, function ($a, $b) {
+        return strcmp($b['time'], $a['time']);
+    });
+    $activity = array_slice($activity, 0, 20);
+    ?>
+    <details class="monitor-activity panel panel-default version-card">
+        <summary id="monitorActivitySummary"><?php echo $esc($tr('Recent activity')); ?></summary>
+        <p class="text-muted small"><?php echo $esc($tr('Shows up to 20 entries from the jobs listed above, including the latest recorded alert and dead worker detection for each job.')); ?></p>
+        <?php if (empty($activity)) { ?>
+            <p class="text-muted"><?php echo $esc($tr('No alerts or dead worker detections are recorded for these jobs.')); ?></p>
+        <?php } else { ?>
+            <div class="table-responsive">
+                <table class="table monitor-table" aria-labelledby="monitorActivitySummary">
+                    <thead>
+                        <tr>
+                            <th scope="col"><?php echo $esc($tr('Time')); ?></th>
+                            <th scope="col"><?php echo $esc($tr('Job')); ?></th>
+                            <th scope="col"><?php echo $esc($tr('Action')); ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($activity as $entry) { ?>
+                            <tr>
+                                <td><span class="monitor-duration-label"><?php echo $esc($tr('Time')); ?> </span><span class="monitor-activity-time"><?php echo $esc($entry['time']); ?></span></td>
+                                <td><span class="monitor-duration-label"><?php echo $esc($tr('Job')); ?> </span><?php echo $esc($entry['job']); ?></td>
+                                <td><span class="monitor-duration-label"><?php echo $esc($tr('Action')); ?> </span><?php echo $esc($entry['action']); ?></td>
                             </tr>
                         <?php } ?>
                     </tbody>
